@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="pt-BR" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Veras Laraia Design | Enzo Laraia, Designer e Desenvolvedor</title>
+  <meta name="description" content="Sites, identidade visual, edição de vídeo, motion design e criativos para marcas que querem sair do comum. Enzo Laraia, designer web e multimídia.">
+  <meta name="theme-color" content="#02040c">
+  <meta name="color-scheme" content="dark">
+  <meta name="author" content="Enzo Laraia">
+
+  <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+
+  <!-- Compartilhamento. Quando o site tiver domínio, troque "assets/img/share.jpg" pelo endereço completo
+       (ex.: https://seudominio.com.br/assets/img/share.jpg) e preencha og:url. -->
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:site_name" content="Veras Laraia Design">
+  <meta property="og:title" content="Design que faz a diferença | Veras Laraia Design">
+  <meta property="og:description" content="Sites, identidade visual, edição de vídeo, motion design e criativos. Enzo Laraia, web designer e designer multimídia em Brasília.">
+  <meta property="og:image" content="assets/img/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="preload" href="assets/fonts/archivo-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/style.css">
+
+  <script>
+    (function (d) {
+      var r = d.documentElement;
+      r.classList.remove('no-js');
+      r.classList.add('js');
+      r.classList.add('carregando');
+      try { if (localStorage.getItem('vl-movimento') === 'pausado') r.classList.add('parado'); } catch (e) {}
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) r.classList.add('is-entrando');
+      // trava de segurança: se o main.js não rodar, a página aparece mesmo assim
+      window.vlTrava = setTimeout(function () {
+        r.classList.remove('is-entrando');
+        r.classList.remove('carregando');
+      }, 6000);
+    })(document);
+  </script>
+  <script src="assets/js/luz.js" defer></script>
+  <script src="assets/js/main.js" defer></script>
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "ProfessionalService",
+    "name": "Veras Laraia Design",
+    "slogan": "Design que faz a diferença",
+    "description": "Sites, identidade visual, edição de vídeo, motion design, criativos e peças gráficas.",
+    "founder": { "@type": "Person", "name": "Enzo Laraia", "jobTitle": "Web designer e designer multimídia" },
+    "email": "enzolaraia@gmail.com",
+    "telephone": "+55 61 98290-4289",
+    "address": { "@type": "PostalAddress", "addressLocality": "Brasília", "addressRegion": "DF", "addressCountry": "BR" },
+    "sameAs": ["https://www.behance.net/enzolaraia04"]
+  }
+  </script>
+</head>
+<body>
+  <!-- Pré-carregamento: o contorno do VL se desenha enquanto a página carrega (main.js) -->
+  <div class="carga" aria-hidden="true" data-carga>
+    <div class="carga__centro">
+      <svg class="carga__vl" viewBox="-8 -8 395 401" focusable="false">
+        <path pathLength="1" d="M149.101 384.5H174.409L94.9946 186.814V246.295L149.101 384.5Z"/>
+        <path pathLength="1" d="M211.062 384.5H233.752L377.745 20.6185H353.309L211.062 384.5Z"/>
+        <path pathLength="1" d="M172.664 219.179H198.844V132.582L175.282 101.092V19.7437H314.039V0.5H149.974V70.4772L172.664 101.092V219.179Z"/>
+        <path pathLength="1" d="M74.0502 179.817V122.96L25.1798 0.5H0.744629L74.0502 179.817Z"/>
+      </svg>
+    </div>
+    <span class="carga__num" data-carga-num>000</span>
+    <span class="carga__nome">Veras Laraia Design</span>
+  </div>
+
+  <!-- Ícones (WhatsApp e Behance: Simple Icons, CC0) e marca VL -->
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="vl" viewBox="0 0 379 385">
+      <path d="M149.101 384.5H174.409L94.9946 186.814V246.295L149.101 384.5ZM211.062 384.5H233.752L377.745 20.6185H353.309L211.062 384.5ZM172.664 219.179H198.844V132.582L175.282 101.092V19.7437H314.039V0.5H149.974V70.4772L172.664 101.092V219.179ZM74.0502 179.817V122.96L25.1798 0.5H0.744629L74.0502 179.817Z"/>
+    </symbol>
+    <symbol id="i-whatsapp" viewBox="0 0 24 24">
+      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/>
+    </symbol>
+    <symbol id="i-behance" viewBox="0 0 24 24">
+      <path d="M16.969 16.927a2.561 2.561 0 0 0 1.901.677 2.501 2.501 0 0 0 1.531-.475c.362-.235.636-.584.779-.99h2.585a5.091 5.091 0 0 1-1.9 2.896 5.292 5.292 0 0 1-3.091.88 5.839 5.839 0 0 1-2.284-.433 4.871 4.871 0 0 1-1.723-1.211 5.657 5.657 0 0 1-1.08-1.874 7.057 7.057 0 0 1-.383-2.393c-.005-.8.129-1.595.396-2.349a5.313 5.313 0 0 1 5.088-3.604 4.87 4.87 0 0 1 2.376.563c.661.362 1.231.87 1.668 1.485a6.2 6.2 0 0 1 .943 2.133c.194.821.263 1.666.205 2.508h-7.699c-.063.79.184 1.574.688 2.187ZM6.947 4.084a8.065 8.065 0 0 1 1.928.198 4.29 4.29 0 0 1 1.49.638c.418.303.748.711.958 1.182.241.579.357 1.203.341 1.83a3.506 3.506 0 0 1-.506 1.961 3.726 3.726 0 0 1-1.503 1.287 3.588 3.588 0 0 1 2.027 1.437c.464.747.697 1.615.67 2.494a4.593 4.593 0 0 1-.423 2.032 3.945 3.945 0 0 1-1.163 1.413 5.114 5.114 0 0 1-1.683.807 7.135 7.135 0 0 1-1.928.259H0V4.084h6.947Zm-.235 12.9c.308.004.616-.029.916-.099a2.18 2.18 0 0 0 .766-.332c.228-.158.411-.371.534-.619.142-.317.208-.663.191-1.009a2.08 2.08 0 0 0-.642-1.715 2.618 2.618 0 0 0-1.696-.505h-3.54v4.279h3.471Zm13.635-5.967a2.13 2.13 0 0 0-1.654-.619 2.336 2.336 0 0 0-1.163.259 2.474 2.474 0 0 0-.738.62 2.359 2.359 0 0 0-.396.792c-.074.239-.12.485-.137.734h4.769a3.239 3.239 0 0 0-.679-1.785l-.002-.001Zm-13.813-.648a2.254 2.254 0 0 0 1.423-.433c.399-.355.607-.88.56-1.413a1.916 1.916 0 0 0-.178-.891 1.298 1.298 0 0 0-.495-.533 1.851 1.851 0 0 0-.711-.274 3.966 3.966 0 0 0-.835-.073H3.241v3.631h3.293v-.014ZM21.62 5.122h-5.976v1.527h5.976V5.122Z"/>
+    </symbol>
+    <symbol id="i-externo" viewBox="0 0 24 24">
+      <path d="M7 17 17 7M8.5 7H17v8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/>
+    </symbol>
+    <symbol id="i-seta" viewBox="0 0 24 24">
+      <path d="M6.5 17.5 17.5 6.5M8.5 6.5h9v9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 20 20">
+      <circle cx="10" cy="10" r="10" fill="currentColor"/>
+      <path d="M6 10.3 8.7 13l5.3-5.6" fill="none" stroke="#050d24" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-pausa" viewBox="0 0 24 24">
+      <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/>
+    </symbol>
+    <symbol id="i-play" viewBox="0 0 24 24">
+      <path d="M8 5.2v13.6L19 12z"/>
+    </symbol>
+  </svg>
+
+  <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+  <!-- As linhas de luz e o fundo de cada seção: desenhados em WebGL pelo assets/js/luz.js -->
+  <canvas class="luz" aria-hidden="true" data-luz></canvas>
+  <div class="luz-reserva" aria-hidden="true"></div>
+
+  <header class="topo" data-topo>
+    <a class="marca" href="#inicio" aria-label="Veras Laraia Design, voltar ao início">
+      <svg class="marca__vl" aria-hidden="true" focusable="false"><use href="#vl"/></svg>
+      <span class="marca__nome">Veras Laraia</span>
+    </a>
+
+    <div class="topo__lado">
+      <nav class="topo__nav" aria-label="Principal">
+        <ul>
+          <li><a class="link" href="#servicos">Serviços</a></li>
+          <li><a class="link" href="#projetos">Projetos</a></li>
+          <li><a class="link" href="#sobre">Sobre</a></li>
+          <li><a class="link" href="#contato">Contato</a></li>
+        </ul>
+      </nav>
+
+      <button class="movimento" type="button" data-movimento data-estado="ativo">
+        <svg class="movimento__pausa" aria-hidden="true" focusable="false"><use href="#i-pausa"/></svg>
+        <svg class="movimento__play" aria-hidden="true" focusable="false"><use href="#i-play"/></svg>
+        <span class="sr-only" data-movimento-rotulo>Pausar animações</span>
+      </button>
+
+      <button class="menu-botao" type="button" aria-expanded="false" aria-controls="menu" data-menu-botao>
+        <span data-menu-rotulo>Menu</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="menu" id="menu" data-menu>
+    <nav class="menu__nav" aria-label="Menu">
+      <ul>
+        <li><a href="#servicos">Serviços</a></li>
+        <li><a href="#projetos">Projetos</a></li>
+        <li><a href="#sobre">Sobre</a></li>
+        <li><a href="#contato">Contato</a></li>
+      </ul>
+    </nav>
+    <div class="menu__contato">
+      <a class="link" href="https://wa.me/5561982904289?text=Ol%C3%A1%2C%20Enzo!%20Vim%20pelo%20seu%20site%20e%20quero%20conversar%20sobre%20um%20projeto." target="_blank" rel="noopener">WhatsApp</a>
+      <a class="link" href="mailto:enzolaraia@gmail.com?subject=Projeto%20pelo%20site">enzolaraia@gmail.com</a>
+      <a class="link" href="https://www.behance.net/enzolaraia04" target="_blank" rel="noopener">Behance</a>
+    </div>
+  </div>
+
+  <main id="conteudo">
+
+    <!-- ============ Abertura ============
+         As linhas são o contorno do VL. Com WebGL elas viram luz; sem WebGL, o próprio SVG aparece. -->
+    <section class="hero" id="inicio" aria-labelledby="hero-titulo" data-secao="hero">
+      <svg class="hero__linhas" viewBox="0 0 1930 1080" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false" data-linhas="hero">
+        <g data-figura>
+          <path pathLength="1" d="M199.014 1170.42H283.799L17.75 520.817V716.271L199.014 1170.42Z"/>
+          <path pathLength="1" d="M406.59 1170.42H482.604L965 -25.3061H883.139L406.59 1170.42Z"/>
+          <path pathLength="1" d="M277.951 627.167H365.66V342.608L286.722 239.132V-28.1805H751.576V-91.4158H201.938V138.531L277.951 239.132V627.167Z"/>
+          <path pathLength="1" d="M-52.4166 497.822V310.991L-216.139 -91.4158H-298L-52.4166 497.822Z"/>
+        </g>
+        <g data-figura>
+          <path pathLength="1" d="M1462.01 -91.4159H1546.8L1280.75 558.183V362.729L1462.01 -91.4159Z"/>
+          <path pathLength="1" d="M1669.59 -91.4159H1745.6L2228 1104.31H2146.14L1669.59 -91.4159Z"/>
+          <path pathLength="1" d="M1540.95 451.833H1628.66V736.392L1549.72 839.868V1107.18H2014.58V1170.42H1464.94V940.469L1540.95 839.868V451.833Z"/>
+          <path pathLength="1" d="M1210.58 581.178V768.009L1046.86 1170.42H965L1210.58 581.178Z"/>
+        </g>
+      </svg>
+
+      <div class="wrap hero__wrap">
+        <h1 class="hero__titulo" id="hero-titulo" data-morph>
+          <span class="linha">Design</span>
+          <span class="linha">que faz a</span>
+          <span class="linha">diferença.</span>
+        </h1>
+
+        <div class="hero__base">
+          <p class="hero__texto">Sou Enzo Laraia, Designer e Desenvolvedor. Faço sites, identidades visuais, vídeos e criativos para marcas que querem sair do comum.</p>
+          <div class="hero__acoes">
+            <a class="botao" href="https://wa.me/5561982904289?text=Ol%C3%A1%2C%20Enzo!%20Vim%20pelo%20seu%20site%20e%20quero%20conversar%20sobre%20um%20projeto." target="_blank" rel="noopener">
+              <span>Pedir orçamento<span class="sr-only"> pelo WhatsApp</span></span>
+              <span class="botao__icone" aria-hidden="true"><svg focusable="false"><use href="#i-whatsapp"/></svg></span>
+            </a>
+            <a class="link" href="#projetos">Ver projetos</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Serviços ============
+         No computador a lista anda na horizontal enquanto a página rola (main.js).
+         No celular vira um carrossel; com movimento reduzido, uma grade. -->
+    <section class="secao servicos" id="servicos" aria-labelledby="servicos-titulo" data-secao="servicos">
+      <div class="wrap secao__topo">
+        <h2 class="secao__titulo" id="servicos-titulo" data-morph>Serviços</h2>
+        <p class="secao__intro">Do logo ao vídeo, cada serviço pode ser contratado sozinho ou em conjunto. Escolha um e peça seu orçamento pelo WhatsApp.</p>
+      </div>
+
+      <div class="servicos__pista" data-pista>
+        <div class="servicos__palco" data-palco>
+          <ul class="servicos__lista" role="list" data-trilho>
+            <li class="cartao">
+              <div class="cartao__midia" aria-hidden="true">
+                <div class="pilha">
+                  <svg class="camada" viewBox="0 0 160 120" focusable="false">
+                    <rect class="folha" x="1" y="1" width="158" height="118" rx="10"/>
+                    <circle class="tr fraco" cx="80" cy="60" r="38"/>
+                    <circle class="tr fraco" cx="80" cy="60" r="22"/>
+                    <path class="tr fraco" d="M18 60H142M80 10V110M46 26 114 94M114 26 46 94"/>
+                  </svg>
+                  <svg class="camada" viewBox="0 0 160 120" focusable="false">
+                    <rect class="folha" x="1" y="1" width="158" height="118" rx="10"/>
+                    <path class="ch" d="M76 30a30 30 0 1 0 30 30H76Z"/>
+                    <path class="tr" d="M76 30a30 30 0 1 0 30 30H76Z"/>
+                    <rect class="tr" x="82" y="24" width="30" height="30" rx="5"/>
+                  </svg>
+                  <svg class="camada" viewBox="0 0 160 120" focusable="false">
+                    <rect class="folha" x="1" y="1" width="158" height="118" rx="10"/>
+                    <text class="tx" x="16" y="56">Aa</text>
+                    <path class="tr" d="M84 30H142M84 42H128M84 54H136"/>
+                    <circle class="ch forte" cx="26" cy="88" r="10"/>
+                    <circle class="ch" cx="52" cy="88" r="10"/>
+                    <circle class="ch fraco" cx="78" cy="88" r="10"/>
+                    <circle class="tr" cx="104" cy="88" r="10"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="cartao__corpo">
+                <h3 class="cartao__titulo">Identidade visual</h3>
+                <p class="cartao__texto">Logo, paleta e tipografia para a sua marca ser reconhecida em qualquer aplicação.</p>
+                <ul class="cartao__itens" role="list">
+                  <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Logo e variações</li>
+                  <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Paleta e tipografia</li>
+                  <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Manual de uso</li>
+                </ul>
+              </div>
+              <a class="cartao__acao" href="https://wa.me/5561982904289?text=Ol%C3%A1%2C%20Enzo!%20Vim%20pelo%20seu%20site%20e%20quero%20um%20or%C3%A7amento%20de%20identidade%20visual." target="_blank" rel="noopener">
+                <span>Pedir orçamento<span class="sr-only"> de identidade visual pelo WhatsApp</span></span>
+                <span class="cartao__seta" aria-hidden="true"><svg focusable="false"><use href="#i-seta"/></svg></span>
+              </a>
+            </li>
+
+            <li class="cartao">
+              <div class="cartao__midia" aria-hidden="true">
+                <div class="pilha">
+                  <svg class="camada" viewBox="0 0 160 120" focusable="false">
+                    <rect class="folha" x="1" y="1" width="158" height="118" rx="10"/>
+                    <path class="tr fraco" d="M1 22H159"/>
+                    <circle class="tr" cx="13" cy="12" r="3"/>
+                    <circle class="tr" cx="24" cy="12" r="3"/>
+                    <circle class="tr" cx="35" cy="12" r="3"/>
+                    <rect class="tr fraco" x="48" y="7" width="76" height="10" rx="5"/>
+                  </svg>
+                  <svg class="camada" viewBox="0 0 160 120" focusable="false">
+                    <rect class="folha" x="1" y="1" width="158" height="118" rx="10"/>
+                    <rect class="ch" x="14" y="28" width="132" height="36" rx="5"/>
+                    <path class="tr" d="M14 78H86M14 88H70M14 98H78"/>
+                    <rect class="tr" x="100" y="74" width="46" height="30" rx="4"/>
+                  </svg>
+                  <svg class="camada" viewBox="0 0 160 120" focusable="false">
+                    <rect class="folha" x="1" y="1" width="158" height="118" rx="10"/>
+                    <rect class="ch forte" x="40" y="46" width="72" height="22" rx="11"/>
+                    <path class="tr" d="M56 57H96"/>
+                    <path class="tr" d="M104 62V86L110 80L115 91L119 89L114 78L122 78Z"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="cartao__corpo">
+                <h3 class="cartao__titulo">Sites</h3>
+                <p class="cartao__texto">Sites e landing pages que funcionam bem do celular ao desktop e levam o visitante até o contato.</p>
+                <ul class="cartao__itens" role="list">
+                  <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Responsivo do celular ao desktop</li>
+                  <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Pronto para o Google</li>
+                  <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Leva direto ao WhatsApp</li>
+                </ul>
+              </div>
+              <a class="cartao__acao" href="https://wa.me/5561982904289?text=Ol%C3%A1%2C%20Enzo!%20Vim%20pelo%20seu%20site%20e%20quero%20um%20or%C3%A7amento%20de%20site." target="_blank" rel="noopener">
+                <span>Pedir orçamento<span class="sr-only"> de site pelo WhatsApp</span></span>
+                <span class="cartao__seta" aria-hidden="true"><svg focusable="false"><use href="#i-seta"/></svg></span>
+              </a>
+            </li>
+
+            <li class="cartao">
+              <div class="cartao__midia" aria-hidden="true">
+                <div class="pilha">
+                  <svg class="camada" viewBox="0 0 160 120" focusable="false">
+                    <rect class="folha" x="1" y="1" width="158" height="118" rx="10"/>
+                    <rect class="tr" x="14" y="12" width="132" height="76" rx="6"/>
+                    <path class="ch forte" d="M70 36V64L94 50Z"/>
+                    <path class="tr fraco" d="M14 102H146"/>
+                  </svg>
+                  <svg class="camada" viewBox="0 0 160 120" focusable="false">
+                    <rect class="folha" x="1" y="1" width="158" height="118" rx="10"/>
+                    <rect class="ch" x="14" y="30" width="44" height="14" rx="3"/>
+                    <rect class="ch" x="62" y="30" width="30" height="14" rx="3"/>
+                    <rect class="ch forte" x="96" y="30" width="50" height="14" rx="3"/>
+                    <rect class="tr" x="14" y="52" width="70" height="14" rx="3"/>
+                    <rect class="tr" x="88" y="52" width="58" height="14" rx="3"/>
+                    <rect class="ch fraco" x="14" y="74" width="132" height="10" rx="3"/>
+                    <path class="tr" d="M100 20V96M95 20H105"/>
+                  </svg>
+                  <svg class="camada" viewBox="0 0 160 120" focusable="false">
+                    <rect class="folha" x="1" y="1" width="158" height="118" rx="10"/>
+                    <path class="tr" d="M14 50h6l4-14 6 30 6-22 5 12 5-8 6 16 6-26 6 20 5-10 5 6 6-12 6 18 6-8 5 4 6-10 6 14 6-6h6"/>
+                    <rect class="ch" x="32" y="82" width="96" height="16" rx="5"/>
+                    <path class="tr" d="M44 90H116"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="cartao__corpo">
+                <h3 class="cartao__titulo">Edição de vídeo</h3>
+                <p class="cartao__texto">Cortes, ritmo, legendas e trilha para Reels, TikTok, YouTube e vídeos institucionais.</p>
+                <ul class="cartao__itens" role="list">
+                  <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Reels, TikTok e YouTube</li>
+                  <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Legendas e trilha</li>
+                  <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Cortes com ritmo</li>
+                </ul>
+              </div>
+              <a class="cartao__acao" href="https://wa.me/5561982904289?text=Ol%C3%A1%2C%20Enzo!%20Vim%20pelo%20seu%20site%20e%20quero%20um%20or%C3%A7amento%20de%20edi%C3%A7%C3%A3o%20de%20v%C3%ADdeo." target="_blank" rel="noopener">
+                <span>Pedir orçamento<span class="sr-only"> de edição de vídeo pelo WhatsApp</span></span>
+                <span class="cartao__seta" aria-hidden="true"><svg focusable="false"><use href="#i-seta"/></svg></span>
+              </a>
+            </li>
+
+            <li class="cartao">
+              <div class="cartao__midia" aria-hidden="true">
+                <div class="pilha">
+                  <svg class="camada" viewBox="0 0 160 120" focusable="false">
+                    <rect class="folha" x="1" y="1" width="158" height="118" rx="10"/>
+                    <path class="tr fraco" d="M16 20V104H146M16 62H146M80 20V104"/>
+                    <path class="tr" d="M16 104C72 104 90 20 146 20"/>
+                  </svg>
+                  <svg class="camada" viewBox="0 0 160 120" focusable="false">
+                    <rect class="folha" x="1" y="1" width="158" height="118" rx="10"/>
+                    <path class="tr tracejado" d="M20 92C52 18 108 104 140 28"/>
+                    <path class="ch forte" d="M20 85 27 92 20 99 13 92Z"/>
+                    <path class="ch forte" d="M80 54 87 61 80 68 73 61Z"/>
+                    <path class="ch forte" d="M140 21 147 28 140 35 133 28Z"/>
+                  </svg>
+                  <svg class="camada" viewBox="0 0 160 120" focusable="false">
+                    <rect class="folha" x="1" y="1" width="158" height="118" rx="10"/>
+                    <circle class="tr fraco" cx="40" cy="80" r="12"/>
+                    <circle class="tr fraco" cx="66" cy="66" r="12"/>
+                    <circle class="tr" cx="92" cy="54" r="12"/>
+                    <circle class="ch forte" cx="118" cy="44" r="12"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="cartao__corpo">
+                <h3 class="cartao__titulo">Motion design</h3>
+                <p class="cartao__texto">Logos animados, vinhetas e tipografia em movimento para vídeos, apresentações e redes sociais.</p>
+                <ul class="cartao__itens" role="list">
+                  <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Logo animado</li>
+                  <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Vinhetas e aberturas</li>
+                  <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Tipografia em movimento</li>
+                </ul>
+              </div>
+              <a class="cartao__acao" href="https://wa.me/5561982904289?text=Ol%C3%A1%2C%20Enzo!%20Vim%20pelo%20seu%20site%20e%20quero%20um%20or%C3%A7amento%20de%20motion%20design." target="_blank" rel="noopener">
+                <span>Pedir orçamento<span class="sr-only"> de motion design pelo WhatsApp</span></span>
+                <span class="cartao__seta" aria-hidden="true"><svg focusable="false"><use href="#i-seta"/></svg></span>
+              </a>
+            </li>
+
+            <li class="cartao">
+              <div class="cartao__midia" aria-hidden="true">
+                <div class="pilha">
+                  <svg class="camada" viewBox="0 0 160 120" focusable="false">
+                    <rect class="folha" x="1" y="1" width="158" height="118" rx="10"/>
+                    <rect class="tr" x="50" y="5" width="60" height="110" rx="10"/>
+                    <path class="tr fraco" d="M72 12H88"/>
+                  </svg>
+                  <svg class="camada" viewBox="0 0 160 120" focusable="false">
+                    <rect class="folha" x="1" y="1" width="158" height="118" rx="10"/>
+                    <rect class="ch" x="56" y="20" width="48" height="52" rx="4"/>
+                    <path class="tr" d="M60 64 72 50 80 58 88 46 100 64"/>
+                    <path class="tr" d="M56 82H104M56 92H90"/>
+                  </svg>
+                  <svg class="camada" viewBox="0 0 160 120" focusable="false">
+                    <rect class="folha" x="1" y="1" width="158" height="118" rx="10"/>
+                    <path class="ch forte" d="M118 30c-4-6-14-5-14 3 0 7 14 15 14 15s14-8 14-15c0-8-10-9-14-3Z"/>
+                    <rect class="tr" x="58" y="96" width="44" height="12" rx="6"/>
+                    <rect class="ch" x="28" y="24" width="40" height="16" rx="8"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="cartao__corpo">
+                <h3 class="cartao__titulo">Criativos</h3>
+                <p class="cartao__texto">Anúncios, posts, carrosséis e stories feitos para parar a rolagem e gerar clique.</p>
+                <ul class="cartao__itens" role="list">
+                  <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Posts e carrosséis</li>
+                  <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Stories e anúncios</li>
+                  <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Feitos para gerar clique</li>
+                </ul>
+              </div>
+              <a class="cartao__acao" href="https://wa.me/5561982904289?text=Ol%C3%A1%2C%20Enzo!%20Vim%20pelo%20seu%20site%20e%20quero%20um%20or%C3%A7amento%20de%20criativos." target="_blank" rel="noopener">
+                <span>Pedir orçamento<span class="sr-only"> de criativos pelo WhatsApp</span></span>
+                <span class="cartao__seta" aria-hidden="true"><svg focusable="false"><use href="#i-seta"/></svg></span>
+              </a>
+            </li>
+
+            <li class="cartao">
+              <div class="cartao__midia" aria-hidden="true">
+                <div class="pilha">
+                  <svg class="camada" viewBox="0 0 160 120" focusable="false">
+                    <rect class="folha" x="1" y="1" width="158" height="118" rx="10"/>
+                    <rect class="tr" x="42" y="8" width="76" height="104" rx="2"/>
+                    <path class="tr fraco" d="M34 8H38M42 0V4M122 8H126M118 0V4M34 112H38M42 116V120M122 112H126M118 116V120"/>
+                  </svg>
+                  <svg class="camada" viewBox="0 0 160 120" focusable="false">
+                    <rect class="folha" x="1" y="1" width="158" height="118" rx="10"/>
+                    <rect class="ch forte" x="50" y="18" width="60" height="12" rx="2"/>
+                    <rect class="ch" x="50" y="34" width="42" height="12" rx="2"/>
+                    <circle class="tr" cx="92" cy="80" r="18"/>
+                    <path class="tr" d="M50 100H80"/>
+                  </svg>
+                  <svg class="camada" viewBox="0 0 160 120" focusable="false">
+                    <rect class="folha" x="1" y="1" width="158" height="118" rx="10"/>
+                    <path class="tr" d="M24 28 56 20 88 28 120 20V92L88 100 56 92 24 100Z"/>
+                    <path class="tr fraco" d="M56 20V92M88 28V100"/>
+                    <path class="ch" d="M30 40H50V52H30ZM62 34H82V46H62ZM94 40H114V52H94Z"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="cartao__corpo">
+                <h3 class="cartao__titulo">Peças gráficas</h3>
+                <p class="cartao__texto">Cartazes, flyers, banners, cardápios e apresentações, para impressão ou para a tela.</p>
+                <ul class="cartao__itens" role="list">
+                  <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Cartazes e flyers</li>
+                  <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Banners e roll-ups</li>
+                  <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Cardápios e apresentações</li>
+                </ul>
+              </div>
+              <a class="cartao__acao" href="https://wa.me/5561982904289?text=Ol%C3%A1%2C%20Enzo!%20Vim%20pelo%20seu%20site%20e%20quero%20um%20or%C3%A7amento%20de%20pe%C3%A7as%20gr%C3%A1ficas." target="_blank" rel="noopener">
+                <span>Pedir orçamento<span class="sr-only"> de peças gráficas pelo WhatsApp</span></span>
+                <span class="cartao__seta" aria-hidden="true"><svg focusable="false"><use href="#i-seta"/></svg></span>
+              </a>
+            </li>
+          </ul>
+
+          <div class="servicos__progresso" aria-hidden="true"><span data-progresso></span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Projetos ============
+         Dois trabalhos em destaque e o link para o portfólio completo no Behance.
+         Para trocar uma capa: salve a imagem em assets/projetos/ com o mesmo nome
+         (as duas larguras, 1280 e 720 px) ou mude o "src" e o "srcset" da imagem. -->
+    <section class="secao projetos" id="projetos" aria-labelledby="projetos-titulo" data-secao="projetos">
+      <div class="wrap">
+        <div class="secao__topo">
+          <h2 class="secao__titulo" id="projetos-titulo" data-morph>Projetos</h2>
+          <p class="secao__intro">Dois trabalhos recentes. O portfólio completo, com processo e detalhes, está no Behance.</p>
+        </div>
+
+        <ul class="projetos__grade" role="list">
+          <li class="projeto projeto--ms">
+            <a class="projeto__link" href="https://www.behance.net/gallery/243723465/Identidade-Visual-Evento-Microsoft-AI-Experience" target="_blank" rel="noopener">
+              <span class="projeto__midia">
+                <img src="assets/projetos/ms-ai-experience-1280.webp" srcset="assets/projetos/ms-ai-experience-720.webp 720w, assets/projetos/ms-ai-experience-1280.webp 1280w" sizes="(min-width: 768px) 56vw, 100vw" alt="" width="1280" height="1213" loading="lazy" decoding="async">
+              </span>
+              <span class="projeto__info">
+                <span class="projeto__texto">
+                  <span class="projeto__titulo">Microsoft AI Experience</span>
+                  <span class="projeto__tipo">Identidade visual de evento</span>
+                </span>
+                <span class="projeto__ver" aria-hidden="true"><svg focusable="false"><use href="#i-seta"/></svg></span>
+                <span class="sr-only">(abre no Behance)</span>
+              </span>
+            </a>
+          </li>
+          <li class="projeto projeto--india">
+            <a class="projeto__link" href="https://www.behance.net/gallery/195370111/Identidade-Visual-India-Pratas" target="_blank" rel="noopener">
+              <span class="projeto__midia">
+                <img src="assets/projetos/india-pratas-1280.webp" srcset="assets/projetos/india-pratas-720.webp 720w, assets/projetos/india-pratas-1280.webp 1280w" sizes="(min-width: 768px) 40vw, 100vw" alt="" width="1280" height="1263" loading="lazy" decoding="async">
+              </span>
+              <span class="projeto__info">
+                <span class="projeto__texto">
+                  <span class="projeto__titulo">India Pratas</span>
+                  <span class="projeto__tipo">Identidade visual</span>
+                </span>
+                <span class="projeto__ver" aria-hidden="true"><svg focusable="false"><use href="#i-seta"/></svg></span>
+                <span class="sr-only">(abre no Behance)</span>
+              </span>
+            </a>
+          </li>
+        </ul>
+
+        <div class="projetos__mais">
+          <a class="botao botao--contorno" href="https://www.behance.net/enzolaraia04" target="_blank" rel="noopener">
+            <span>Ver todos <span class="botao__extra">os projetos </span>no Behance</span>
+            <span class="botao__icone" aria-hidden="true"><svg focusable="false"><use href="#i-behance"/></svg></span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Sobre ============ -->
+    <section class="secao sobre" id="sobre" aria-labelledby="sobre-titulo" data-secao="sobre">
+      <div class="wrap sobre__wrap">
+        <div class="sobre__texto">
+          <h2 class="secao__titulo" id="sobre-titulo" data-morph>Sobre</h2>
+          <p class="sobre__destaque">Marca, site, vídeo e redes sociais feitos pela mesma pessoa, para que tudo fale a mesma língua.</p>
+          <p class="sobre__corpo">Meu estilo é moderno, gosto de projetos que fogem do convencional. Trabalho com marcas, empresas e profissionais que precisam se destacar no feed, na tela e no papel.</p>
+        </div>
+        <div class="sobre__marca" aria-hidden="true">
+          <svg viewBox="-12 -12 403 409" focusable="false" data-linhas="sobre">
+            <g data-figura>
+              <path pathLength="1" d="M149.101 384.5H174.409L94.9946 186.814V246.295L149.101 384.5ZM211.062 384.5H233.752L377.745 20.6185H353.309L211.062 384.5ZM172.664 219.179H198.844V132.582L175.282 101.092V19.7437H314.039V0.5H149.974V70.4772L172.664 101.092V219.179ZM74.0502 179.817V122.96L25.1798 0.5H0.744629L74.0502 179.817Z"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Contato ============ -->
+    <section class="secao contato" id="contato" aria-labelledby="contato-titulo" data-secao="contato">
+      <div class="wrap">
+        <h2 class="secao__titulo" id="contato-titulo" data-morph>Contato</h2>
+        <p class="contato__convite">Tem um projeto em mente? Me conta o que você precisa, o prazo e, se tiver, algumas referências.</p>
+
+        <a class="contato__email" href="mailto:enzolaraia@gmail.com?subject=Projeto%20pelo%20site" data-morph>enzolaraia@gmail.com</a>
+
+        <div class="contato__acoes">
+          <a class="botao" href="https://wa.me/5561982904289?text=Ol%C3%A1%2C%20Enzo!%20Vim%20pelo%20seu%20site%20e%20quero%20conversar%20sobre%20um%20projeto." target="_blank" rel="noopener">
+            <span>Chamar no WhatsApp</span>
+            <span class="botao__icone" aria-hidden="true"><svg focusable="false"><use href="#i-whatsapp"/></svg></span>
+          </a>
+          <a class="link" href="tel:+5561982904289">(61) 98290-4289</a>
+          <button class="link" type="button" data-copiar="enzolaraia@gmail.com">Copiar e-mail</button>
+          <a class="link" href="https://www.behance.net/enzolaraia04" target="_blank" rel="noopener">Behance<svg aria-hidden="true" focusable="false"><use href="#i-externo"/></svg></a>
+        </div>
+        <p class="sr-only" aria-live="polite" data-aviso></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    <div class="wrap rodape__wrap">
+      <a class="marca" href="#inicio" aria-label="Veras Laraia Design, voltar ao início">
+        <svg class="marca__vl" aria-hidden="true" focusable="false"><use href="#vl"/></svg>
+        <span class="marca__nome">Veras Laraia</span>
+      </a>
+      <p class="rodape__slogan">Design que faz a diferença.</p>
+      <p class="rodape__legal">© 2026 Veras Laraia Design</p>
+      <a class="link" href="#inicio">Voltar ao topo</a>
+    </div>
+  </footer>
+</body>
+</html>
