@@ -4,7 +4,7 @@
  *  - linhas de luz (luz.js), o fundo de cada seção e a tinta que segue o cursor
  *  - morph thin → black das letras onde a luz passa
  *  - sobre: a frase acende palavra por palavra com a rolagem
- *  - trilho horizontal dos serviços e a estrela que corre pelo contorno dos botões
+ *  - faixa de logos em loop e trilho horizontal dos serviços
  *  - menu, topo, copiar e-mail e pausa das animações
  *  (a galeria de projetos fica no galeria.js)
  */
@@ -347,75 +347,63 @@
   }
 
   /* ---------------------------------------------------------
-     Botões: uma estrela de luz corre pelo contorno, com um rastro
-     que apaga atrás dela (como os pulsos que correm pelo VL).
-     Nos botões principais ela corre sempre; nos dos cartões, só
-     enquanto o botão é apontado ou tem o foco. O desenho é um SVG
-     com o contorno do botão; quem anima é o CSS (stroke-dashoffset).
+     Marcas: faixa de logos em loop, de borda a borda.
+     O grupo é copiado até cobrir a largura da tela mais uma volta;
+     cada cópia anda a própria largura (CSS), então o loop não emenda.
+     A duração sai da largura, para a velocidade ser sempre a mesma.
+     As cópias ficam escondidas dos leitores de tela.
      --------------------------------------------------------- */
 
-  var SVG_NS = 'http://www.w3.org/2000/svg';
-  // [comprimento (% do contorno), espessura (px), opacidade, variação]
-  var ESTRELA = [
-    [10, 9, 0.09, 'brilho'],
-    [5, 5, 0.2, 'brilho'],
-    [26, 1.2, 0.22, ''],
-    [14, 1.4, 0.5, ''],
-    [6, 1.7, 0.85, 'claro'],
-    [0.6, 3, 1, 'cabeca']
-  ];
-  var ESTRELA_MARGEM = 14;
+  var MARCAS_VELOCIDADE = 42; // px por segundo
 
-  function iniciarEstrelas() {
-    var botoes = $$('.botao, .cartao__acao');
-    if (!botoes.length) return;
-    botoes.forEach(function (b) {
-      var svg = document.createElementNS(SVG_NS, 'svg');
-      svg.setAttribute('class', 'estrela');
-      svg.setAttribute('aria-hidden', 'true');
-      svg.setAttribute('focusable', 'false');
-      ESTRELA.forEach(function (c) {
-        var p = document.createElementNS(SVG_NS, 'path');
-        p.setAttribute('pathLength', '100');
-        p.setAttribute('class', 'estrela__traco' + (c[3] ? ' estrela__traco--' + c[3] : ''));
-        p.style.setProperty('--l', String(c[0]));
-        p.style.strokeWidth = c[1] + 'px';
-        p.style.opacity = String(c[2]);
-        svg.appendChild(p);
-      });
-      b.appendChild(svg);
-      contornar(b, svg);
-    });
-    if ('ResizeObserver' in window) {
-      var ro = new ResizeObserver(function (lista) {
-        lista.forEach(function (en) { contornar(en.target, $('.estrela', en.target)); });
-      });
-      botoes.forEach(function (b) { ro.observe(b); });
+  function iniciarMarcas() {
+    var faixa = $('[data-marcas-faixa]');
+    var grupo = $('[data-marcas-grupo]');
+    if (!faixa || !grupo) return;
+    var larguraAnterior = 0;
+
+    function montar() {
+      var w = grupo.offsetWidth;
+      if (!w) return;
+      var precisa = Math.max(2, Math.ceil(faixa.clientWidth / w) + 1);
+      var copias = $$('[data-marcas-copia]', faixa);
+      var mudou = false;
+      while (copias.length + 1 < precisa) {
+        mudou = true;
+        var c = grupo.cloneNode(true);
+        c.removeAttribute('data-marcas-grupo');
+        c.setAttribute('data-marcas-copia', '');
+        c.setAttribute('aria-hidden', 'true');
+        $$('img', c).forEach(function (img) { img.alt = ''; });
+        faixa.appendChild(c);
+        copias.push(c);
+      }
+      if (w !== larguraAnterior) {
+        larguraAnterior = w;
+        mudou = true;
+        faixa.style.setProperty('--marcas-dur', (w / MARCAS_VELOCIDADE).toFixed(2) + 's');
+      }
+      // uma cópia nova começaria fora de fase: todas recomeçam juntas
+      if (mudou) {
+        faixa.classList.remove('is-andando');
+        void faixa.offsetWidth;
+        faixa.classList.add('is-andando');
+      }
     }
-  }
 
-  // o contorno do botão (pílula), 1 px por fora da borda, começando no alto à
-  // esquerda, no sentido do relógio
-  function contornar(b, svg) {
-    var w = b.offsetWidth, h = b.offsetHeight;
-    if (!svg || !w || !h) return;
-    var m = ESTRELA_MARGEM, i = -1;
-    var r = Math.min(h, w) / 2 - i;
-    var x0 = i, y0 = i, x1 = w - i, y1 = h - i;
-    var d = 'M' + (x0 + r) + ' ' + y0 + 'H' + (x1 - r) +
-      'A' + r + ' ' + r + ' 0 0 1 ' + (x1 - r) + ' ' + y1 +
-      'H' + (x0 + r) +
-      'A' + r + ' ' + r + ' 0 0 1 ' + (x0 + r) + ' ' + y0 + 'Z';
-    svg.setAttribute('viewBox', (-m) + ' ' + (-m) + ' ' + (w + 2 * m) + ' ' + (h + 2 * m));
-    $$('path', svg).forEach(function (p) { p.setAttribute('d', d); });
+    montar();
+    if ('ResizeObserver' in window) new ResizeObserver(montar).observe(grupo);
+    window.addEventListener('resize', montar);
   }
 
   /* ---------------------------------------------------------
-     Serviços: trilho horizontal preso à rolagem (computador)
+     Serviços: trilho horizontal preso à rolagem (computador e
+     celular). Os cartões passam na horizontal e, no último,
+     a página volta a rolar normalmente.
      --------------------------------------------------------- */
 
   var trilho = { ativo: false, topo: 0, curso: 0, p: 0 };
-  var mqTrilho = window.matchMedia('(min-width: 1024px) and (min-height: 600px) and (prefers-reduced-motion: no-preference)');
+  var mqTrilho = window.matchMedia('(min-height: 520px) and (prefers-reduced-motion: no-preference)');
 
   function iniciarTrilho() {
     var pista = $('[data-pista]');
@@ -1142,7 +1130,7 @@
     iniciarTrilho();
     iniciarCartoes();
     iniciarSobre();
-    iniciarEstrelas();
+    iniciarMarcas();
     window.addEventListener('scroll', aoRolar, { passive: true });
 
     var espera = 0;

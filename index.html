@@ -214,9 +214,26 @@
       </div>
     </section>
 
+    <!-- ============ Marcas ============
+         Faixa de logos de borda a borda, em loop. O main.js (iniciarMarcas) copia o grupo
+         até cobrir a tela e o CSS faz cada cópia andar a própria largura, sem emenda.
+         Sem JS, com movimento reduzido ou pausado: uma fileira parada. -->
+    <section class="marcas" aria-label="Marcas atendidas" data-marcas>
+      <div class="marcas__faixa" data-marcas-faixa>
+        <ul class="marcas__grupo" role="list" data-marcas-grupo>
+          <li class="marcas__item" style="--h: 26px"><img src="assets/marcas/microsoft.svg" alt="Microsoft" width="293" height="63" loading="lazy" decoding="async"></li>
+          <li class="marcas__item" style="--h: 30px"><img src="assets/marcas/google.svg" alt="Google" width="220" height="69" loading="lazy" decoding="async"></li>
+          <li class="marcas__item" style="--h: 25px"><img src="assets/marcas/ingram-micro.svg" alt="Ingram Micro" width="294" height="60" loading="lazy" decoding="async"></li>
+          <li class="marcas__item" style="--h: 40px"><img src="assets/marcas/crazytechlabs.svg" alt="CrazyTechLabs" width="1060" height="348" loading="lazy" decoding="async"></li>
+          <li class="marcas__item" style="--h: 56px"><img src="assets/marcas/inove.svg" alt="Inove" width="406" height="645" loading="lazy" decoding="async"></li>
+          <li class="marcas__item" style="--h: 48px"><img src="assets/marcas/bossa-leblon.svg" alt="Bossa Leblon" width="1668" height="1071" loading="lazy" decoding="async"></li>
+        </ul>
+      </div>
+    </section>
+
     <!-- ============ Serviços ============
-         No computador a lista anda na horizontal enquanto a página rola (main.js).
-         No celular vira um carrossel; com movimento reduzido, uma grade. -->
+         No computador e no celular a lista anda na horizontal enquanto a página rola (main.js).
+         Sem JS: carrossel no celular e grade no computador; com movimento reduzido, idem. -->
     <section class="secao servicos" id="servicos" aria-labelledby="servicos-titulo" data-secao="servicos">
       <div class="wrap secao__topo">
         <h2 class="secao__titulo" id="servicos-titulo" data-morph>Serviços</h2>
