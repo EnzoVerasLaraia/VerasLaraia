@@ -1,10 +1,12 @@
 /*!
  * Veras Laraia Design · interações da página
- *  - pré-carregamento (o VL se desenha enquanto a página carrega)
- *  - linhas de luz (luz.js) e o fundo de cada seção
+ *  - pré-carregamento: uma linha de luz atravessa o nome e a tela se abre ao meio
+ *  - linhas de luz (luz.js), o fundo de cada seção e a tinta que segue o cursor
  *  - morph thin → black das letras onde a luz passa
- *  - trilho horizontal dos serviços e abertura
+ *  - sobre: a frase acende palavra por palavra com a rolagem
+ *  - trilho horizontal dos serviços e a estrela que corre pelo contorno dos botões
  *  - menu, topo, copiar e-mail e pausa das animações
+ *  (a galeria de projetos fica no galeria.js)
  */
 (function () {
   'use strict';
@@ -62,10 +64,32 @@
 
   /* ---------------------------------------------------------
      Pré-carregamento
-     O contorno do VL se desenha e o número vai de thin a black
-     enquanto a fonte, a luz e a página carregam. Fica no mínimo
-     1,5 s (para o desenho ser visto) e no máximo 5 s.
+     Uma linha de luz atravessa a tela pelo meio do nome e cada letra
+     engrossa (thin → black) quando a luz passa por ela, como as letras
+     da abertura. Quando tudo carrega, a tela se abre ao meio, cortada
+     pela linha: metade do nome sobe, a outra desce.
+     Fica no mínimo 1,6 s (para a passagem ser vista) e no máximo 5 s.
      --------------------------------------------------------- */
+
+  function letrasDe(el) {
+    var letras = [];
+    var texto = el.textContent.replace(/\s+/g, ' ').trim();
+    el.textContent = '';
+    texto.split(' ').forEach(function (palavra, i) {
+      if (i > 0) el.appendChild(document.createTextNode(' '));
+      var p = document.createElement('span');
+      p.className = 'carga__palavra';
+      Array.from(palavra).forEach(function (ch) {
+        var l = document.createElement('span');
+        l.className = 'carga__letra';
+        l.textContent = ch;
+        p.appendChild(l);
+        letras.push(l);
+      });
+      el.appendChild(p);
+    });
+    return letras;
+  }
 
   function iniciarCarga() {
     var el = $('[data-carga]');
@@ -93,7 +117,7 @@
       doc.classList.remove('carregando');
       if (el) {
         el.classList.add('is-saindo');
-        setTimeout(function () { el.hidden = true; }, 1100);
+        setTimeout(function () { el.hidden = true; }, 1400);
       }
       var lista = ouvintes;
       ouvintes = [];
@@ -110,19 +134,62 @@
     }
     el.style.animation = 'none'; // daqui em diante quem tira a tela é este script
 
-    var rapido = estatico(); // movimento reduzido ou pausado: sem contagem animada
-    var minimo = rapido ? 0 : 1500;
+    // o nome aparece quando a Archivo chega (ou em 0,9 s, com a fonte que houver)
+    var mostrarNome = function () { el.classList.add('is-fonte'); };
+    if (document.fonts && document.fonts.load) {
+      Promise.race([
+        document.fonts.load('100 1em Archivo'),
+        new Promise(function (r) { setTimeout(r, 900); })
+      ]).then(mostrarNome, mostrarNome);
+    } else {
+      mostrarNome();
+    }
+
+    // as duas metades da tela têm o mesmo nome; cada uma mostra a sua metade dele
+    var copias = $$('[data-carga-nome]', el).map(letrasDe);
+    var base = copias[0] || [];
+    var cs = getComputedStyle(doc);
+    var eixo = {
+      tw: parseFloat(cs.getPropertyValue('--m-tw')) || 100,
+      ts: parseFloat(cs.getPropertyValue('--m-ts')) || 125,
+      bw: parseFloat(cs.getPropertyValue('--m-bw')) || 900,
+      bs: parseFloat(cs.getPropertyValue('--m-bs')) || 100
+    };
+    var centros = new Float32Array(base.length * 2);
+
+    var rapido = estatico(); // movimento reduzido ou pausado: sem passagem animada
+    var minimo = rapido ? 0 : 1600;
     var inicio = performance.now();
     var ultimo = 0, mostrado = 0;
     var limite = setTimeout(function () { feitas = total; }, 5000);
 
     function pintar(p) {
       el.style.setProperty('--p', p.toFixed(4));
+      // a luz está na ponta da linha; a letra engrossa quando a ponta passa por ela
+      var x = p * window.innerWidth;
+      var i, c;
+      for (i = 0; i < base.length; i++) {
+        var r = base[i].getBoundingClientRect();
+        centros[i * 2] = r.left + r.width * 0.5;
+        centros[i * 2 + 1] = Math.max(r.width, 10);
+      }
+      for (i = 0; i < base.length; i++) {
+        var d = (x - centros[i * 2]) / (centros[i * 2 + 1] * 1.5);
+        var t = rapido ? 1 : suave(-0.5, 0.5, d);
+        var g = rapido || p >= 1 ? 0 : Math.exp(-d * d * 2.4);
+        var peso = Math.round(eixo.tw + (eixo.bw - eixo.tw) * t);
+        var largura = (eixo.ts + (eixo.bs - eixo.ts) * t).toFixed(1) + '%';
+        for (c = 0; c < copias.length; c++) {
+          var s = copias[c][i].style;
+          s.fontWeight = peso;
+          s.fontStretch = largura;
+          s.setProperty('--l', t.toFixed(3));
+          s.setProperty('--g', g.toFixed(3));
+        }
+      }
       if (!num) return;
       var n = Math.round(p * 100);
       num.textContent = n < 10 ? '00' + n : n < 100 ? '0' + n : '100';
-      num.style.fontWeight = Math.round(100 + 800 * p);
-      num.style.fontStretch = (125 - 25 * p).toFixed(1) + '%';
     }
 
     function quadro(agora) {
@@ -131,12 +198,12 @@
       var alvo = 0.08 + 0.92 * feitas / total;
       var meta = Math.min(alvo, minimo ? (agora - inicio) / minimo : 1);
       if (rapido) mostrado = meta;
-      else mostrado += (meta - mostrado) * (1 - Math.exp(-dt * 7));
+      else mostrado += (meta - mostrado) * (1 - Math.exp(-dt * 6));
       if (meta >= 1 && mostrado > 0.996) mostrado = 1;
       pintar(mostrado);
       if (mostrado >= 1) {
         clearTimeout(limite);
-        setTimeout(sair, rapido ? 0 : 260);
+        setTimeout(sair, rapido ? 0 : 220);
         return;
       }
       requestAnimationFrame(quadro);
@@ -280,6 +347,70 @@
   }
 
   /* ---------------------------------------------------------
+     Botões: uma estrela de luz corre pelo contorno, com um rastro
+     que apaga atrás dela (como os pulsos que correm pelo VL).
+     Nos botões principais ela corre sempre; nos dos cartões, só
+     enquanto o botão é apontado ou tem o foco. O desenho é um SVG
+     com o contorno do botão; quem anima é o CSS (stroke-dashoffset).
+     --------------------------------------------------------- */
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  // [comprimento (% do contorno), espessura (px), opacidade, variação]
+  var ESTRELA = [
+    [10, 9, 0.09, 'brilho'],
+    [5, 5, 0.2, 'brilho'],
+    [26, 1.2, 0.22, ''],
+    [14, 1.4, 0.5, ''],
+    [6, 1.7, 0.85, 'claro'],
+    [0.6, 3, 1, 'cabeca']
+  ];
+  var ESTRELA_MARGEM = 14;
+
+  function iniciarEstrelas() {
+    var botoes = $$('.botao, .cartao__acao');
+    if (!botoes.length) return;
+    botoes.forEach(function (b) {
+      var svg = document.createElementNS(SVG_NS, 'svg');
+      svg.setAttribute('class', 'estrela');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.setAttribute('focusable', 'false');
+      ESTRELA.forEach(function (c) {
+        var p = document.createElementNS(SVG_NS, 'path');
+        p.setAttribute('pathLength', '100');
+        p.setAttribute('class', 'estrela__traco' + (c[3] ? ' estrela__traco--' + c[3] : ''));
+        p.style.setProperty('--l', String(c[0]));
+        p.style.strokeWidth = c[1] + 'px';
+        p.style.opacity = String(c[2]);
+        svg.appendChild(p);
+      });
+      b.appendChild(svg);
+      contornar(b, svg);
+    });
+    if ('ResizeObserver' in window) {
+      var ro = new ResizeObserver(function (lista) {
+        lista.forEach(function (en) { contornar(en.target, $('.estrela', en.target)); });
+      });
+      botoes.forEach(function (b) { ro.observe(b); });
+    }
+  }
+
+  // o contorno do botão (pílula), 1 px por fora da borda, começando no alto à
+  // esquerda, no sentido do relógio
+  function contornar(b, svg) {
+    var w = b.offsetWidth, h = b.offsetHeight;
+    if (!svg || !w || !h) return;
+    var m = ESTRELA_MARGEM, i = -1;
+    var r = Math.min(h, w) / 2 - i;
+    var x0 = i, y0 = i, x1 = w - i, y1 = h - i;
+    var d = 'M' + (x0 + r) + ' ' + y0 + 'H' + (x1 - r) +
+      'A' + r + ' ' + r + ' 0 0 1 ' + (x1 - r) + ' ' + y1 +
+      'H' + (x0 + r) +
+      'A' + r + ' ' + r + ' 0 0 1 ' + (x0 + r) + ' ' + y0 + 'Z';
+    svg.setAttribute('viewBox', (-m) + ' ' + (-m) + ' ' + (w + 2 * m) + ' ' + (h + 2 * m));
+    $$('path', svg).forEach(function (p) { p.setAttribute('d', d); });
+  }
+
+  /* ---------------------------------------------------------
      Serviços: trilho horizontal preso à rolagem (computador)
      --------------------------------------------------------- */
 
@@ -365,7 +496,153 @@
   }
 
   /* ---------------------------------------------------------
-     Rolagem: trilho (também sem WebGL)
+     Sobre: a frase acende palavra por palavra com a rolagem.
+     A seção fica presa na tela enquanto a frase acende. Cada palavra
+     tem duas versões empilhadas, thin e black, que trocam de opacidade
+     (o layout não mexe); uma luz passa no fundo atrás da palavra que
+     está acendendo. No fim aparece o texto de baixo.
+     Com movimento reduzido, ou se a frase não couber na tela, ela
+     aparece pronta.
+     --------------------------------------------------------- */
+
+  var sobre = { ativo: false, foco: [0, 0, 160, 0] };
+  var mqMovimento = window.matchMedia('(prefers-reduced-motion: no-preference)');
+
+  function iniciarSobre() {
+    var secao = $('[data-sobre]');
+    var palco = secao && $('[data-sobre-palco]', secao);
+    var grade = palco && $('.sobre__grade', palco);
+    var frase = secao && $('[data-acende]', secao);
+    if (!palco || !grade || !frase) return;
+
+    // a frase original fica para leitores de tela; a cópia visual é dividida em palavras
+    var leitor = document.createElement('span');
+    leitor.className = 'sr-only';
+    leitor.innerHTML = frase.innerHTML;
+    var visual = document.createElement('span');
+    visual.className = 'acende';
+    visual.setAttribute('aria-hidden', 'true');
+    var palavras = [];
+
+    function tratar(no, destino) {
+      if (no.nodeType === 3) {
+        no.textContent.split(/(\s+)/).forEach(function (parte) {
+          if (!parte) return;
+          if (/^\s+$/.test(parte)) { destino.appendChild(document.createTextNode(' ')); return; }
+          var w = document.createElement('span');
+          w.className = 'acende__palavra';
+          var fina = document.createElement('span');
+          fina.className = 'acende__fina';
+          fina.textContent = parte;
+          var forte = document.createElement('span');
+          forte.className = 'acende__forte';
+          forte.textContent = parte;
+          w.appendChild(fina);
+          w.appendChild(forte);
+          destino.appendChild(w);
+          palavras.push(w);
+        });
+      } else if (no.nodeType === 1) {
+        // o fecho em <strong> ("a mesma língua.") acende em azul-gelo
+        var grupo = document.createElement('span');
+        grupo.className = 'acende__fecho';
+        destino.appendChild(grupo);
+        Array.prototype.slice.call(no.childNodes).forEach(function (f) { tratar(f, grupo); });
+      }
+    }
+    Array.prototype.slice.call(frase.childNodes).forEach(function (f) { tratar(f, visual); });
+    frase.textContent = '';
+    frase.appendChild(leitor);
+    frase.appendChild(visual);
+
+    var N = palavras.length;
+    var S = 2.4;               // quantas palavras a borda da luz ocupa
+    var centros = [];          // centro de cada palavra: x, y (a partir do topo do palco), altura
+    var secTop = 0, secH = 0, vh = 0;
+    var ultimoP = -1, completo = false;
+    var escrito = new Float32Array(N * 2);
+
+    function limpar() {
+      palavras.forEach(function (w) { w.style.removeProperty('--l'); w.style.removeProperty('--g'); });
+      for (var i = 0; i < escrito.length; i++) escrito[i] = -1;
+    }
+
+    sobre.medir = function () {
+      vh = window.innerHeight;
+      // presa na tela só se a frase, o título e o texto couberem nela
+      var ativo = mqMovimento.matches && grade.offsetHeight + 120 <= vh;
+      if (ativo !== sobre.ativo) {
+        sobre.ativo = ativo;
+        doc.classList.toggle('sobre-ativo', ativo);
+      }
+      if (!ativo) {
+        limpar();
+        sobre.foco[3] = 0;
+        secao.classList.add('is-completo');
+        return;
+      }
+      var sy = window.scrollY;
+      var rs = secao.getBoundingClientRect();
+      secTop = rs.top + sy;
+      secH = rs.height;
+      var rp = palco.getBoundingClientRect();
+      centros = palavras.map(function (w) {
+        var r = w.getBoundingClientRect();
+        return [r.left + r.width * 0.5, r.top - rp.top + r.height * 0.55, r.height];
+      });
+      for (var i = 0; i < escrito.length; i++) escrito[i] = -1;
+      ultimoP = -1;
+      sobre.aplicar();
+    };
+
+    sobre.aplicar = function () {
+      if (!sobre.ativo) return;
+      var sy = window.scrollY;
+      var curso = Math.max(1, secH - vh);
+      var bruto = limitar((sy - secTop) / curso, 0, 1);
+      // a frase acende entre 5% e 83% do caminho; depois fica acesa um pouco
+      var p = limitar((bruto - 0.05) / 0.78, 0, 1);
+      var cabeca = -S + p * (N + 2 * S);
+
+      if (Math.abs(p - ultimoP) > 0.0001) {
+        ultimoP = p;
+        for (var i = 0; i < N; i++) {
+          var d = cabeca - i;
+          var l = limitar(d / S + 0.5, 0, 1);
+          var g = p < 1 ? Math.exp(-(d * d) / (S * S * 0.45)) : 0;
+          if (Math.abs(l - escrito[i * 2]) > 0.003) {
+            palavras[i].style.setProperty('--l', l.toFixed(3));
+            escrito[i * 2] = l;
+          }
+          if (Math.abs(g - escrito[i * 2 + 1]) > 0.003) {
+            palavras[i].style.setProperty('--g', g.toFixed(3));
+            escrito[i * 2 + 1] = g;
+          }
+        }
+        if (p >= 0.97 && !completo) {
+          completo = true;
+          secao.classList.add('is-completo');
+        }
+      }
+
+      // a luz do fundo fica atrás da palavra que está acendendo
+      var visivel = secTop - sy < vh && secTop + secH - sy > 0;
+      var k = limitar(cabeca, 0, N - 1), k0 = Math.floor(k), k1 = Math.min(N - 1, k0 + 1), f = k - k0;
+      var c0 = centros[k0], c1 = centros[k1];
+      if (!c0 || !c1 || !visivel) { sobre.foco[3] = 0; return; }
+      var topoPalco = Math.min(Math.max(secTop - sy, 0), secTop + secH - vh - sy);
+      sobre.foco[0] = c0[0] + (c1[0] - c0[0]) * f;
+      sobre.foco[1] = topoPalco + c0[1] + (c1[1] - c0[1]) * f;
+      sobre.foco[2] = Math.max(110, c0[2] * 2.1);
+      sobre.foco[3] = Math.min(1, p * 8) * Math.min(1, (1 - p) * 5);
+    };
+
+    aoMudar(mqMovimento, function () { sobre.medir(); medirTudo(); });
+    sobre.medir();
+  }
+
+  /* ---------------------------------------------------------
+     Rolagem: trilho e sobre (também sem WebGL)
      --------------------------------------------------------- */
 
   var pedidoRolagem = 0;
@@ -374,6 +651,7 @@
     pedidoRolagem = requestAnimationFrame(function () {
       pedidoRolagem = 0;
       if (trilho.aplicar) trilho.aplicar();
+      if (sobre.aplicar) sobre.aplicar();
     });
   }
 
@@ -516,28 +794,41 @@
      Cenas: o que a luz faz em cada seção
      --------------------------------------------------------- */
 
-  var SECOES = ['hero', 'servicos', 'projetos', 'sobre', 'contato'];
-  var medidas = { secoes: {}, servicos: null, contato: null, sobre: null, email: null };
+  // seções com fundo próprio no shader (o sobre fica no azul-escuro, com a luz da leitura)
+  var SECOES = ['hero', 'servicos', 'projetos', 'contato'];
+  var medidas = { secoes: {}, servicos: null, galeria: null, contato: null, email: null, titulos: [] };
 
   var estado = {
     tempo: 0,
+    dt: 1 / 60,
     fase: 0,
     desenho: 1,
     pulso: 1,
     scrollY: 0,
     mouse: [-9999, -9999, 0],
-    secoes: [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0]],
+    secoes: [[0, 0], [0, 0], [0, 0], [0, 0]],
     borda: 160,
-    anel: [0, 0, 1, 0],
-    // brilho líquido: 0-2 nos serviços, 3-5 no contato
-    fontes: [[0, 0, 1, 0], [0, 0, 1, 0], [0, 0, 1, 0], [0, 0, 1, 0], [0, 0, 1, 0], [0, 0, 1, 0]],
-    sobre: [0, 0, 1],
+    // brilho líquido: 0-2 nos serviços, 3-5 no contato, 6-8 nos projetos
+    fontes: [
+      [0, 0, 1, 0], [0, 0, 1, 0], [0, 0, 1, 0],
+      [0, 0, 1, 0], [0, 0, 1, 0], [0, 0, 1, 0],
+      [0, 0, 1, 0], [0, 0, 1, 0], [0, 0, 1, 0]
+    ],
+    // luz que atravessa cada título de seção com a rolagem (só as letras a sentem)
+    luzes: [],
+    // sobre: a luz atrás da palavra que acende [x, y, raio, força]
+    foco: [0, 0, 160, 0],
+    // tinta do cursor: respingos do quadro [x, y, dx, dy, tipo, ...]
+    tinta: { ligado: false, respingos: [], rolagem: 0 },
     grao: 0.03
   };
 
-  var ponteiro = { x: 0, y: 0, ate: 0, toque: false };
+  // sobreBotao: o cursor está num botão ou link (a luz dele fica mais fraca)
+  var ponteiro = { x: 0, y: 0, ate: 0, toque: false, sobreBotao: false };
+  // posição do mouse para a tinta (ux/uy: onde estava no quadro anterior) e cliques
+  var tinta = { x: 0, y: 0, ux: -1, uy: -1, mexeu: false, cliques: [] };
   // a abertura (linhas traçando) só começa quando o pré-carregamento sai da frente
-  var cena = { inicio: Infinity, comAbertura: false, impulso: 0, ultimoY: 0, mx: 0, my: 0 };
+  var cena = { inicio: Infinity, comAbertura: false, impulso: 0, ultimoY: 0, yTinta: 0, mx: 0, my: 0 };
 
   function medirPagina() {
     var sy = window.scrollY;
@@ -557,35 +848,44 @@
         secBottom: s.bottom
       };
     }
+    // projetos: o brilho fica atrás da galeria
+    var gp = $('[data-galeria-palco]');
+    if (gp) {
+      var rg = gp.getBoundingClientRect();
+      medidas.galeria = { top: rg.top + sy, h: rg.height };
+    }
     var c = medidas.secoes.contato;
     if (c) {
       medidas.contato = { top: c.top, bottom: c.bottom };
       var rod = $('.rodape');
       if (rod) c.bottom = rod.getBoundingClientRect().bottom + sy;
     }
-    var svg = $('[data-linhas="sobre"]');
-    if (svg) {
-      var rs = svg.getBoundingClientRect();
-      medidas.sobre = { x: rs.left + rs.width / 2, y: rs.top + sy + rs.height / 2, r: Math.max(rs.width, 140) };
-    }
     var em = $('.contato__email');
     if (em) {
       var re = em.getBoundingClientRect();
       medidas.email = { left: re.left, top: re.top + sy, width: re.width, height: re.height };
     }
+    // títulos das seções: a caixa do texto (a largura é a das letras, não a da coluna)
+    medidas.titulos = $$('.secao__titulo .morph').map(function (m) {
+      var rt = m.getBoundingClientRect();
+      return { left: rt.left, top: rt.top + sy, width: rt.width, height: rt.height };
+    });
+    while (estado.luzes.length < medidas.titulos.length) estado.luzes.push([0, 0, 1, 0]);
+    estado.luzes.length = medidas.titulos.length;
   }
 
   function atualizarCena(luz, dt, agora, parado) {
     var vw = luz.vw, vh = luz.vh;
     var sy = window.scrollY;
     estado.scrollY = sy;
+    estado.dt = dt;
 
     // seções na tela (a abertura acende até o topo; o contato, até o fim)
     for (var i = 0; i < SECOES.length; i++) {
       var s = medidas.secoes[SECOES[i]];
       if (!s) continue;
       estado.secoes[i][0] = s.top - sy - (i === 0 ? 400 : 0);
-      estado.secoes[i][1] = s.bottom - sy + (i === 4 ? 400 : 0);
+      estado.secoes[i][1] = s.bottom - sy + (i === SECOES.length - 1 ? 400 : 0);
     }
     // passagem longa entre uma seção e outra (o fundo muda sem degrau)
     estado.borda = Math.max(160, vh * 0.32);
@@ -614,9 +914,38 @@
       estado.mouse[0] += (ponteiro.x - estado.mouse[0]) * kM;
       estado.mouse[1] += (ponteiro.y - estado.mouse[1]) * kM;
     }
-    var alvoForca = ativo ? (ponteiro.toque ? 0.85 : 1) : 0;
+    // sobre um botão a luz do cursor baixa, para o hover não estourar de brilho
+    var alvoForca = ativo ? (ponteiro.toque ? 0.85 : ponteiro.sobreBotao ? 0.4 : 1) : 0;
     if (parado) estado.mouse[2] = 0;
     else estado.mouse[2] += (alvoForca - estado.mouse[2]) * (1 - Math.exp(-dt * (ativo ? 5 : 1.6)));
+
+    // tinta: o caminho do mouse desde o último quadro vira uma fileira de respingos
+    var T = estado.tinta;
+    T.respingos.length = 0;
+    T.ligado = !parado && !!luz.tinta;
+    T.rolagem = sy - cena.yTinta;
+    cena.yTinta = sy;
+    if (T.ligado) {
+      if (tinta.mexeu) {
+        if (tinta.ux >= 0) {
+          var tdx = tinta.x - tinta.ux, tdy = tinta.y - tinta.uy;
+          var td = Math.sqrt(tdx * tdx + tdy * tdy);
+          if (td > 0.5 && td < Math.max(vw, vh) * 0.35) {
+            var nr = Math.min(6, Math.ceil(td / 26));
+            for (var q = 1; q <= nr; q++) {
+              T.respingos.push(tinta.ux + tdx * q / nr, tinta.uy + tdy * q / nr, tdx / nr, tdy / nr, 1);
+            }
+          }
+        }
+        tinta.ux = tinta.x;
+        tinta.uy = tinta.y;
+        tinta.mexeu = false;
+      }
+      for (var c2 = 0; c2 + 1 < tinta.cliques.length; c2 += 2) {
+        T.respingos.push(tinta.cliques[c2], tinta.cliques[c2 + 1], 0, 0, 2);
+      }
+    }
+    tinta.cliques.length = 0;
 
     // profundidade: as duas metades do VL se deslocam um pouco com o cursor
     var forca = estado.mouse[2];
@@ -626,24 +955,28 @@
     if (luz.figuras[0]) { luz.figuras[0].ox = -cena.mx * 16; luz.figuras[0].oy = -cena.my * 10; }
     if (luz.figuras[1]) { luz.figuras[1].ox = cena.mx * 22; luz.figuras[1].oy = cena.my * 14; }
 
-    // projetos: anel neon que gira enquanto a seção passa
-    var P = medidas.secoes.projetos;
-    if (P) {
-      var prog = limitar((vh - (P.top - sy)) / (vh + (P.bottom - P.top)), 0, 1);
-      var retrato = vw / vh < 0.9;
-      var R = Math.max(vw, vh) * (retrato ? 0.62 : 0.5) * (0.92 + 0.16 * prog);
-      estado.anel[0] = vw * (retrato ? 0.96 : 1.02);
-      estado.anel[1] = vh * 0.46;
-      estado.anel[2] = R;
-      estado.anel[3] = parado ? 0.8 : estado.tempo * 0.06 + prog * 2.8;
+    // títulos das seções: enquanto o título sobe pela tela, uma luz invisível
+    // o atravessa da esquerda para a direita e as letras engrossam por onde ela passa
+    var TT = medidas.titulos;
+    for (var k = 0; k < TT.length; k++) {
+      var tt = TT[k], lz = estado.luzes[k];
+      var topoT = tt.top - sy;
+      if (topoT > vh || topoT + tt.height < 0) { lz[3] = 0; continue; }
+      var pT = limitar((vh - topoT) / (vh + tt.height), 0, 1);
+      lz[0] = tt.left - tt.width * 0.15 + tt.width * 1.3 * pT;
+      lz[1] = topoT + tt.height * 0.55;
+      lz[2] = Math.max(36, tt.height * 0.5);
+      lz[3] = 0.95;
     }
 
-    // sobre: brilho atrás do VL
-    if (medidas.sobre) {
-      estado.sobre[0] = medidas.sobre.x;
-      estado.sobre[1] = medidas.sobre.y - sy;
-      estado.sobre[2] = medidas.sobre.r * 0.55;
-    }
+    // sobre: a luz segue a palavra que acende, deslizando de uma para a outra
+    var fo = sobre.foco, ef = estado.foco;
+    var kf = parado ? 1 : 1 - Math.exp(-dt * 7);
+    if (ef[3] < 0.01) { ef[0] = fo[0]; ef[1] = fo[1]; }
+    ef[0] += (fo[0] - ef[0]) * kf;
+    ef[1] += (fo[1] - ef[1]) * kf;
+    ef[2] = fo[2];
+    ef[3] += (fo[3] - ef[3]) * kf;
 
     var t = estado.tempo;
     var base = Math.min(vw, vh);
@@ -670,6 +1003,26 @@
       F[2][1] = cy - Sv.h * 0.3 + Math.sin(t * 0.19 + 3) * Sv.h * 0.03;
       F[2][2] = base * 0.12;
       F[2][3] = 0.55;
+    }
+
+    // projetos: onde antes passava o anel, o brilho líquido do contato.
+    // Uma fonte grande atrás da fileira de capas e duas menores nos cantos.
+    var G = medidas.galeria;
+    if (G) {
+      var gy = G.top - sy + G.h * 0.5;
+      F[6][0] = vw * 0.5 + Math.sin(t * 0.17) * vw * 0.06;
+      F[6][1] = gy + G.h * 0.08 + Math.cos(t * 0.13) * G.h * 0.06;
+      F[6][2] = base * (retr ? 0.27 : 0.24);
+      F[6][3] = 0.95;
+      F[7][0] = vw * (retr ? 0.06 : 0.1) + Math.cos(t * 0.11 + 4) * vw * 0.04;
+      F[7][1] = gy + G.h * 0.62 + Math.sin(t * 0.19 + 3) * G.h * 0.04;
+      F[7][2] = base * 0.2;
+      F[7][3] = 0.7;
+      // a menor fica no alto, à direita, sem apagar o texto de introdução
+      F[8][0] = vw * (retr ? 0.97 : 0.93) + Math.sin(t * 0.14 + 2) * vw * 0.03;
+      F[8][1] = gy - G.h * (retr ? 0.5 : 0.62) + Math.cos(t * 0.15 + 1) * G.h * 0.04;
+      F[8][2] = base * 0.13;
+      F[8][3] = 0.45;
     }
 
     // contato: três fontes de brilho líquido em volta do e-mail
@@ -745,8 +1098,13 @@
   function iniciarLuz() {
     var canvas = $('[data-luz]');
     var Luz = window.Luz;
-    // a luz é feita de brilhos suaves: não precisa da densidade toda de uma tela retina
-    var luz = canvas && Luz ? new Luz(canvas, { qualidade: 1, dprMax: mqFino.matches ? 1.5 : 1.25 }) : null;
+    // a luz é feita de brilhos suaves: não precisa da densidade toda de uma tela retina.
+    // A tinta só existe com mouse (no toque ela pesaria e não tem cursor para seguir).
+    var luz = canvas && Luz ? new Luz(canvas, {
+      qualidade: 1,
+      dprMax: mqFino.matches ? 1.5 : 1.25,
+      tinta: mqFino.matches && !mqReduz.matches
+    }) : null;
     if (!luz || !luz.ok) {
       doc.classList.add('sem-webgl');
       return null;
@@ -758,9 +1116,6 @@
         luz.adicionarFigura(hero, g, { recorte: secHero, desbotar: 0.3, velocidade: 240 });
       });
     }
-    var sobre = $('[data-linhas="sobre"]');
-    var gs = sobre && $('[data-figura]', sobre);
-    if (gs) luz.adicionarFigura(sobre, gs, { velocidade: 110 });
     return luz;
   }
 
@@ -768,6 +1123,7 @@
 
   function medirTudo() {
     if (trilho.medir) trilho.medir();
+    if (sobre.medir) sobre.medir();
     if (luzAtiva) {
       luzAtiva.redimensionar();
       luzAtiva.medir();
@@ -785,6 +1141,8 @@
     iniciarCopiar();
     iniciarTrilho();
     iniciarCartoes();
+    iniciarSobre();
+    iniciarEstrelas();
     window.addEventListener('scroll', aoRolar, { passive: true });
 
     var espera = 0;
@@ -804,7 +1162,10 @@
     var luz = iniciarLuz();
     if (!luz) {
       carga.concluir('luz');
-      esperarFontes(2500).then(function () { carga.concluir('fontes'); });
+      esperarFontes(2500).then(function () {
+        carga.concluir('fontes');
+        medirTudo();
+      });
       carga.aoSair(function () { doc.classList.remove('is-entrando'); });
       return;
     }
@@ -813,16 +1174,15 @@
       carga.concluir('fontes');
       luzAtiva = luz;
       prepararMorphs();
-      luz.redimensionar();
-      luz.medir();
-      medirPagina();
+      medirTudo();
       observarPonteiro();
 
       cena.comAbertura = comMovimento && !estatico();
       cena.ultimoY = window.scrollY;
+      cena.yTinta = window.scrollY;
       laco(luz, function () { carga.concluir('luz'); });
 
-      // a abertura começa quando o pré-carregamento sobe
+      // a abertura começa quando o pré-carregamento sai da frente
       carga.aoSair(function () {
         cena.inicio = performance.now();
         abertura(comMovimento);
@@ -846,14 +1206,25 @@
         ponteiro.y = e.clientY;
         ponteiro.toque = false;
         ponteiro.ate = performance.now() + 3200;
+        var alvo = e.target;
+        ponteiro.sobreBotao = !!(alvo && alvo.closest && alvo.closest('.botao, .behance, .cartao__acao, .galeria__seta, .movimento'));
+        tinta.x = e.clientX;
+        tinta.y = e.clientY;
+        tinta.mexeu = true;
       }
     }, { passive: true });
 
     document.addEventListener('mouseout', function (e) {
-      if (!e.relatedTarget) ponteiro.ate = 0;
+      if (e.relatedTarget) return;
+      ponteiro.ate = 0;
+      tinta.ux = -1; // ao voltar, a tinta recomeça do ponto onde o mouse entrar
     });
 
     window.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse') {
+        if (e.button === 0 && tinta.cliques.length < 8) tinta.cliques.push(e.clientX, e.clientY);
+        return;
+      }
       if (e.pointerType !== 'touch') return;
       ponteiro.x = e.clientX;
       ponteiro.y = e.clientY;

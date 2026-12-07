@@ -17,7 +17,7 @@
   font-display: swap;
 }
 
-@property --varre {
+@property --giro {
   syntax: "<angle>";
   inherits: false;
   initial-value: 0deg;
@@ -180,70 +180,124 @@ h1, h2, h3 { font-weight: inherit; }
 
 /* ---------- Pré-carregamento (main.js: iniciarCarga) ---------- */
 
+/* Uma linha de luz atravessa o nome pelo meio (--p, de 0 a 1, vem do script)
+   e cada letra engrossa quando a ponta da linha passa por ela. Na saída a
+   tela se abre ao meio, no corte da linha: a metade de cima sobe e a de
+   baixo desce. Cada metade guarda a tela inteira e mostra só a sua parte. */
 .carga {
+  --nome: clamp(3rem, 10.6vw, 15rem);
   position: fixed; inset: 0; z-index: 60;
   display: none;
-  background:
-    radial-gradient(40vmax 30vmax at 50% 50%, rgb(31 79 255 / .16), transparent 70%),
-    var(--noite);
   color: var(--nevoa);
-  clip-path: inset(0);
 }
 /* Se o main.js não rodar, a tela sai sozinha depois de 6 s (o script desliga esta trava) */
 .js .carga { display: block; animation: carga-trava 0s linear 6s forwards; }
 .carga[hidden] { display: none !important; }
 @keyframes carga-trava { to { visibility: hidden; } }
 
-.carga__centro {
+.carga__metade {
+  position: absolute; left: 0; right: 0;
+  height: 50%;
+  overflow: hidden;
+  background: var(--noite);
+  transition: transform 1000ms var(--ease-gaveta) 120ms;
+}
+.carga__metade--cima { top: 0; }
+.carga__metade--baixo { bottom: 0; }
+
+.carga__quadro { position: absolute; left: 0; right: 0; height: 200%; }
+.carga__metade--cima .carga__quadro { top: 0; }
+.carga__metade--baixo .carga__quadro { bottom: 0; }
+/* o azul do fundo acompanha a ponta da linha */
+.carga__quadro::before {
+  content: "";
   position: absolute; inset: 0;
-  display: grid; place-items: center;
-  transition: transform 1000ms var(--ease-gaveta), opacity 700ms ease;
+  background:
+    radial-gradient(24vmax 15vmax at calc(var(--p, 0) * 100%) 50%, rgb(31 79 255 / .2), transparent 70%),
+    radial-gradient(56vmax 34vmax at 50% 50%, rgb(11 29 77 / .6), transparent 72%);
 }
-.carga__vl {
-  width: clamp(84px, 11vw, 136px);
-  height: auto;
-  overflow: visible;
-  fill: none;
-  stroke: var(--gelo);
-  stroke-width: 4.5;
-  stroke-linejoin: round;
-  filter: drop-shadow(0 0 5px rgb(76 141 255 / .9)) drop-shadow(0 0 16px rgb(31 79 255 / .55));
-}
-/* --p (0 a 1) vem do script: o contorno se desenha junto com o número */
-.carga__vl path { stroke-dasharray: 1 1; stroke-dashoffset: calc(1 - var(--p, 0)); }
 
-.carga__num {
-  position: absolute; left: var(--borda); bottom: clamp(20px, 4vh, 44px);
-  font-size: clamp(3.5rem, 12vw, 9rem);
-  line-height: .8;
-  font-weight: 100;
-  font-stretch: 125%;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -.02em;
-}
 .carga__nome {
-  display: none;
-  position: absolute; right: var(--borda); bottom: clamp(22px, 4.2vh, 48px);
-  color: var(--prata);
-  font-size: .875rem;
-  font-stretch: 125%;
-  letter-spacing: .04em;
+  position: absolute; left: 0; right: 0; top: 50%;
+  translate: 0 -50%;
+  padding-inline: var(--borda);
+  font-size: var(--nome);
+  line-height: .9;
+  font-weight: var(--m-tw);
+  font-stretch: calc(var(--m-ts) * 1%);
+  letter-spacing: -.012em;
+  text-align: center;
+  white-space: nowrap;
+  color: rgb(214 230 255 / .26);
+  opacity: 0;
+  transition: opacity 500ms ease;
 }
-@media (min-width: 600px) {
-  .carga__nome { display: block; }
+/* o nome só aparece com a fonte certa (sem piscar a fonte do sistema) */
+.carga.is-fonte .carga__nome { opacity: 1; }
+.carga__palavra { white-space: nowrap; }
+.carga__letra {
+  color: rgb(214 230 255 / calc(.26 + var(--l, 0) * .74));
+  text-shadow: 0 0 calc(var(--g, 0) * 28px) rgb(76 141 255 / calc(var(--g, 0) * .9));
 }
 
-/* Saída: a tela sobe como uma cortina e o VL sobe junto, apagando */
-.carga.is-saindo {
-  clip-path: inset(0 0 100% 0);
-  transition: clip-path 1000ms var(--ease-gaveta);
+/* o contador anda junto com a ponta da linha, logo abaixo do nome */
+.carga__num {
+  position: absolute;
+  top: calc(50% + var(--nome) * .42 + 22px);
+  left: clamp(4.75rem, calc(var(--p, 0) * 100%), 100%);
+  translate: -100% 0;
+  padding-right: 16px;
+  color: var(--gelo);
+  font-size: .8125rem;
+  line-height: 1;
+  font-weight: 400;
+  font-stretch: 118%;
+  letter-spacing: .14em;
+  font-variant-numeric: tabular-nums;
+  opacity: .8;
 }
-.carga.is-saindo .carga__centro { transform: translateY(-14vh); opacity: 0; }
 
-/* Movimento reduzido ou pausado: o VL aparece inteiro e a tela só apaga */
-.parado .carga__vl path { stroke-dashoffset: 0; }
-.parado .carga.is-saindo { clip-path: none; opacity: 0; transition: opacity 300ms ease; }
-.parado .carga.is-saindo .carga__centro { transform: none; }
+.carga__linha {
+  position: absolute; left: 0; right: 0; top: 50%;
+  height: 1px;
+  margin-top: -.5px;
+  pointer-events: none;
+  transition: opacity 600ms ease 180ms;
+}
+.carga__linha::before {
+  content: "";
+  position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgb(31 79 255 / 0), rgb(76 141 255 / .6) 55%, var(--gelo));
+  box-shadow: 0 0 10px rgb(76 141 255 / .7);
+  transform-origin: left center;
+  transform: scaleX(var(--p, 0));
+}
+/* a ponta: um brilho achatado que corre na frente da linha */
+.carga__linha::after {
+  content: "";
+  position: absolute; top: 0; left: calc(var(--p, 0) * 100%);
+  width: 240px; height: 40px;
+  margin: -20px 0 0 -170px;
+  background: radial-gradient(closest-side, rgb(214 230 255 / .55), rgb(76 141 255 / .22) 45%, transparent);
+}
+
+@media (max-width: 599px) {
+  /* celular: o nome em duas linhas grandes; a linha de luz passa entre elas */
+  .carga { --nome: 21vw; }
+  .carga__nome { line-height: .98; white-space: normal; }
+  .carga__palavra { display: block; }
+  .carga__num { top: calc(50% + var(--nome) + 14px); }
+}
+
+/* Saída: a tela se abre no corte da linha, que acende e apaga */
+.carga.is-saindo { pointer-events: none; }
+.carga.is-saindo .carga__metade--cima { transform: translateY(-101%); }
+.carga.is-saindo .carga__metade--baixo { transform: translateY(101%); }
+.carga.is-saindo .carga__linha { opacity: 0; }
+
+/* Movimento reduzido ou pausado: as letras já vêm grossas e a tela só apaga */
+.parado .carga.is-saindo { opacity: 0; transition: opacity 300ms ease; }
+.parado .carga.is-saindo .carga__metade { transform: none; }
 
 /* ---------- Letras do morph (montadas pelo main.js) ---------- */
 
@@ -254,6 +308,7 @@ h1, h2, h3 { font-weight: inherit; }
 /* ---------- Botões e links ---------- */
 
 .botao {
+  position: relative;
   display: inline-flex; align-items: center; justify-content: space-between; gap: 16px;
   min-height: 56px;
   padding: 6px 6px 6px 26px;
@@ -269,10 +324,10 @@ h1, h2, h3 { font-weight: inherit; }
   text-decoration: none;
   cursor: pointer;
   transition:
-    background-color 200ms ease,
-    border-color 200ms ease,
-    color 200ms ease,
-    box-shadow 300ms ease,
+    background-color 420ms ease,
+    border-color 420ms ease,
+    color 420ms ease,
+    box-shadow 700ms var(--ease-out),
     transform 160ms var(--ease-out);
 }
 .botao__icone {
@@ -282,25 +337,56 @@ h1, h2, h3 { font-weight: inherit; }
   border-radius: 50%;
   background: var(--abismo);
   color: var(--nevoa);
-  transition: transform 450ms var(--ease-out), background-color 200ms ease;
+  transition: transform 700ms var(--ease-out), background-color 420ms ease;
 }
 .botao__icone svg { width: 18px; height: 18px; fill: currentColor; }
 .botao:active { transform: scale(.97); transition-duration: 90ms; }
 
-/* Secundário: só o contorno (sem desfoque de fundo, que pesa sobre a luz animada) */
-.botao--contorno {
-  background: rgb(5 13 36 / .55);
-  color: var(--nevoa);
-  border-color: var(--linha-forte);
-}
-.botao--contorno .botao__icone { background: var(--nevoa); color: var(--abismo); }
-
+/* Hover discreto: um halo baixo e difuso que acende devagar, sem anel em volta */
 @media (hover: hover) and (pointer: fine) {
-  .botao:hover { box-shadow: 0 0 0 4px rgb(76 141 255 / .22), 0 16px 40px -14px rgb(76 141 255 / .8); }
-  .botao:hover .botao__icone { transform: scale(1.08); background: var(--cobalto); color: #fff; }
-  .botao--contorno:hover { background: rgb(11 29 77 / .8); border-color: var(--gelo); }
-  .botao--contorno:hover .botao__icone { background: var(--gelo); color: var(--abismo); }
+  .botao:hover { box-shadow: 0 14px 36px -22px rgb(76 141 255 / .55); }
+  .botao:hover .botao__icone { transform: scale(1.03); background: #12317c; }
 }
+
+/* A estrela da borda (main.js: iniciarEstrelas): um SVG com o contorno do botão
+   e seis traços empilhados, do brilho largo e fraco à cabeça branca. Todos
+   andam juntos; cada um tem o seu comprimento (--l, em % do contorno), então
+   o rastro apaga atrás da cabeça. A animação é a mesma para todos; o atraso
+   negativo, proporcional a --l, alinha as pontas dos traços. */
+.estrela {
+  position: absolute; left: -14px; top: -14px;
+  width: calc(100% + 28px); height: calc(100% + 28px);
+  max-width: none;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke-linecap: round;
+}
+.estrela__traco {
+  stroke: var(--eletrico);
+  stroke-dasharray: var(--l) calc(100 - var(--l));
+  stroke-dashoffset: 0;
+  animation: estrela 4.8s linear infinite;
+  animation-delay: calc((var(--l) / 100 - 1) * 4.8s);
+}
+.estrela__traco--brilho { stroke: var(--cobalto); }
+.estrela__traco--claro { stroke: var(--gelo); }
+.estrela__traco--cabeca { stroke: #fff; }
+@keyframes estrela {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: -100; }
+}
+
+/* nos botões dos cartões ela só corre com o cursor em cima ou com o foco */
+.cartao__acao .estrela { opacity: 0; transition: opacity 400ms ease; }
+.cartao__acao .estrela__traco { animation-play-state: paused; }
+.cartao__acao:focus-visible .estrela { opacity: 1; }
+.cartao__acao:focus-visible .estrela__traco { animation-play-state: running; }
+@media (hover: hover) and (pointer: fine) {
+  .cartao__acao:hover .estrela { opacity: 1; }
+  .cartao__acao:hover .estrela__traco { animation-play-state: running; }
+}
+.parado .estrela { display: none; }
 
 .link {
   position: relative;
@@ -583,6 +669,43 @@ h1, h2, h3 { font-weight: inherit; }
   .secao__topo .secao__intro { grid-column: 8 / span 5; padding-bottom: .6rem; }
 }
 
+/* ---------- Sobre ---------- */
+
+/* Só texto, na grade de 12 colunas: o título, a frase grande logo abaixo,
+   alinhada com ele, e o texto deslocado à direita, sob um fio. A frase tem
+   o mesmo morph dos títulos (main.js): letras thin que engrossam onde a luz passa. */
+.sobre__grade {
+  display: grid;
+  gap: clamp(28px, 5vh, 56px) 32px;
+}
+
+.sobre__destaque {
+  max-width: 23ch;
+  font-size: clamp(2rem, min(.9rem + 4.2vw, 7.2vh), 5.25rem);
+  line-height: 1.04;
+  font-weight: var(--m-tw);
+  font-stretch: calc(var(--m-ts) * 1%);
+  letter-spacing: -.012em;
+  color: #fff;
+  text-wrap: balance;
+}
+
+.sobre__corpo {
+  max-width: 46ch;
+  color: var(--prata);
+  text-wrap: pretty;
+}
+
+@media (min-width: 900px) {
+  .sobre__grade { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .sobre__titulo, .sobre__destaque { grid-column: 1 / -1; }
+  .sobre__corpo { grid-column: 7 / span 6; }
+}
+
+@media (min-width: 1200px) {
+  .sobre__corpo { grid-column: 8 / span 5; }
+}
+
 /* ---------- Serviços ---------- */
 
 .servicos { padding-bottom: clamp(56px, 9vh, 112px); }
@@ -687,6 +810,7 @@ h1, h2, h3 { font-weight: inherit; }
 .cartao__itens svg { width: 18px; height: 18px; flex: none; color: var(--gelo); }
 
 .cartao__acao {
+  position: relative;
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   min-height: 56px;
   padding: 6px 6px 6px 20px;
@@ -769,105 +893,259 @@ h1, h2, h3 { font-weight: inherit; }
   transform: scaleX(0);
 }
 
-/* ---------- Projetos ---------- */
+/* ---------- Projetos: a galeria ---------- */
 
-/* Dois projetos em tamanhos diferentes (7 e 5 partes), alinhados pelo pé;
-   o título fica embaixo da imagem. Depois, um botão para o Behance. */
-.projetos__grade {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: clamp(44px, 7vw, 72px) var(--vao);
+/* Sem o script (ou sem WebGL2): uma fileira com rolagem lateral e encaixe.
+   Com ele (galeria.js), as capas passam a ser desenhadas no canvas; a lista
+   continua por baixo, invisível, para o teclado e os leitores de tela.
+   --lado e --palco (px) vêm do script. */
+.galeria { --lado: min(74vw, 360px); position: relative; }
+
+.galeria__lista {
+  display: flex;
+  gap: var(--vao);
+  padding: 4px var(--borda) 16px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--borda);
+  scrollbar-width: thin;
+  scrollbar-color: rgb(150 180 255 / .3) transparent;
 }
+.obra { flex: 0 0 var(--lado); scroll-snap-align: start; }
 
-.projeto__link {
+/* relative: o "(abre no Behance)" dos leitores de tela fica preso na fileira */
+.obra__link {
+  position: relative;
   display: grid;
-  gap: clamp(16px, 1.6vw, 22px);
+  gap: 6px;
   color: var(--nevoa);
   text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.obra__link:focus-visible { outline: none; }
+.obra__link:focus-visible .obra__img { outline: 2px solid var(--gelo); outline-offset: 4px; }
+
+.obra__img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  margin-bottom: 14px;
+  object-fit: cover;
+  border-radius: var(--raio);
+  border: 1px solid var(--linha);
+  background: var(--abismo);
+}
+.obra__titulo {
+  font-size: clamp(1.2rem, 1rem + .6vw, 1.5rem);
+  line-height: 1.1;
+  font-weight: 300;
+  font-stretch: 118%;
+}
+.obra__tipo { color: var(--prata); font-size: .9375rem; line-height: 1.35; }
+
+/* ---- Com o canvas ---- */
+
+.galeria.is-gl .galeria__palco {
+  position: relative;
+  height: var(--palco, 480px);
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: grab;
+  -webkit-tap-highlight-color: transparent;
+}
+.galeria.is-arrastando .galeria__palco { cursor: grabbing !important; }
+
+.galeria__tela {
+  position: absolute; inset: 0;
+  display: block;
+  width: 100%; height: 100%;
+  max-width: none;
 }
 
-.projeto__midia {
-  position: relative;
+/* os links ficam empilhados no meio, onde está a capa ativa */
+.galeria.is-gl .galeria__lista {
+  position: absolute; inset: 0;
   display: block;
-  aspect-ratio: 1;
-  border-radius: var(--raio);
-  overflow: hidden;
-  background: var(--abismo);
-  isolation: isolate;
-}
-.projeto__midia::before,
-.projeto__midia::after {
-  content: "";
-  position: absolute; inset: 0; z-index: 1;
-  border-radius: inherit;
+  padding: 0;
+  overflow: visible;
   pointer-events: none;
 }
-.projeto__midia::before { border: 1px solid var(--linha); }
-/* Linha de luz que percorre a borda no hover */
-.projeto__midia::after {
+.galeria.is-gl .obra {
+  position: absolute; left: 50%; top: 50%;
+  width: var(--lado); height: var(--lado);
+  margin: calc(var(--lado) / -2) 0 0 calc(var(--lado) / -2);
+  opacity: 0;
+}
+.galeria.is-gl .obra__link { display: block; width: 100%; height: 100%; }
+.galeria.is-gl .obra__img { display: none; }
+
+/* o foco do teclado aparece em volta da capa do meio */
+.galeria__foco {
+  display: none;
+  position: absolute; left: 50%; top: 50%;
+  width: calc(var(--lado) + 14px);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: calc(var(--raio) + 7px);
+  outline: 2px solid var(--gelo);
+  pointer-events: none;
+}
+.galeria.is-gl.is-foco .galeria__foco { display: block; }
+
+/* Legenda da capa do meio, setas e contador */
+.galeria__base {
+  display: grid;
+  justify-items: center;
+  gap: 20px;
+  max-width: 1680px;
+  margin: clamp(4px, 1.5vh, 16px) auto 0;
+  padding-inline: var(--borda);
+  transition: opacity 700ms ease 450ms, translate 900ms var(--ease-out) 450ms;
+}
+.galeria__base[hidden] { display: none; }
+.galeria.is-gl:not(.is-vista) .galeria__base { opacity: 0; translate: 0 12px; }
+
+.galeria__legenda { display: grid; justify-items: center; gap: 8px; text-align: center; }
+/* thin e largo, como as letras da abertura em repouso; chega grosso e afina (galeria.js) */
+.galeria__titulo {
+  font-size: clamp(1.5rem, 1.1rem + 1.3vw, 2.5rem);
+  line-height: 1.05;
+  font-weight: 200;
+  font-stretch: 122%;
+  letter-spacing: -.012em;
+  white-space: nowrap;
+}
+.galeria__tipo { color: var(--prata); font-size: .9375rem; line-height: 1.35; }
+
+.galeria__controles {
+  display: flex; align-items: center;
+  gap: clamp(16px, 2.6vw, 28px);
+}
+.galeria__seta {
+  display: grid; place-items: center;
+  width: 52px; height: 52px;
+  padding: 0;
+  background: rgb(5 13 36 / .5);
+  border: 1px solid var(--linha-forte);
+  border-radius: 50%;
+  color: var(--nevoa);
+  cursor: pointer;
+  transition: background-color 420ms ease, border-color 420ms ease, color 420ms ease, transform 160ms var(--ease-out);
+}
+.galeria__seta svg { width: 20px; height: 20px; }
+.galeria__seta:active { transform: scale(.94); }
+@media (hover: hover) and (pointer: fine) {
+  .galeria__seta:hover { background: var(--nevoa); border-color: var(--nevoa); color: var(--abismo); }
+}
+
+.galeria__contador {
+  display: flex; align-items: center;
+  min-width: 6ch;
+  color: var(--prata);
+  font-size: .9375rem;
+  line-height: 1;
+  font-stretch: 118%;
+  letter-spacing: .06em;
+  font-variant-numeric: tabular-nums;
+}
+.galeria__num { display: inline-flex; color: var(--nevoa); font-weight: 700; font-stretch: 100%; }
+.galeria__total { white-space: pre; }
+/* os algarismos rolam como um odômetro */
+.galeria__digito { display: block; height: 1em; overflow: hidden; }
+.galeria__rolo { display: block; transition: transform 700ms var(--ease-out); }
+.galeria__rolo span { display: block; height: 1em; }
+
+/* computador: contador e setas à direita, legenda no meio, sob a capa */
+@media (min-width: 900px) {
+  .galeria__base { grid-template-columns: 1fr auto 1fr; align-items: center; }
+  .galeria__legenda { grid-column: 2; }
+  .galeria__controles { grid-column: 3; justify-self: end; }
+}
+
+/* ---- Behance: o botão em destaque ---- */
+
+.projetos__mais {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: clamp(40px, 7vh, 80px);
+}
+
+.behance {
+  position: relative;
+  display: inline-flex; align-items: center; gap: 16px;
+  min-height: 72px;
+  padding: 8px;
+  border-radius: 999px;
+  background: linear-gradient(115deg, #1740e6, var(--cobalto) 45%, #3a76ff);
+  color: #fff;
+  font-size: clamp(1rem, .95rem + .3vw, 1.1875rem);
+  font-weight: 500;
+  font-stretch: 112%;
+  letter-spacing: .01em;
+  line-height: 1.15;
+  text-decoration: none;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), 0 20px 44px -28px rgb(31 79 255 / .9);
+  transition: box-shadow 700ms var(--ease-out), transform 160ms var(--ease-out);
+}
+/* a linha de luz que dá a volta no botão, como os pulsos que correm pelo VL */
+.behance::before {
+  content: "";
+  position: absolute; inset: 0;
+  border-radius: inherit;
   padding: 1.5px;
-  background: conic-gradient(from 200deg, var(--gelo), var(--eletrico) var(--varre), transparent var(--varre));
+  background: conic-gradient(from var(--giro), transparent 0deg 250deg, rgb(214 230 255 / .9) 330deg, transparent 360deg);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  opacity: 0;
-  transition: opacity 300ms ease;
+  pointer-events: none;
+  animation: girar 5s linear infinite;
 }
-.projeto__midia img {
-  width: 100%; height: 100%;
-  object-fit: cover;
-  transition: transform 1100ms var(--ease-out);
-}
-.projeto--ms .projeto__midia img { object-position: 50% 40%; }
+.parado .behance::before { animation: none; }
 
-.projeto__info { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-.projeto__texto { display: grid; gap: 8px; }
-.projeto__titulo {
-  font-size: clamp(1.5rem, 2.5vw, 2.5rem);
-  line-height: 1.04;
-  font-weight: 200;
-  font-stretch: 122%;
-  letter-spacing: -.01em;
-  text-wrap: balance;
-  transition: font-weight 520ms var(--ease-out), font-stretch 520ms var(--ease-out);
+@keyframes girar { to { --giro: 360deg; } }
+
+.behance__marca {
+  display: grid; place-items: center;
+  flex: none;
+  width: 56px; height: 56px;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--cobalto);
 }
-.projeto__tipo { color: var(--prata); font-size: .9375rem; line-height: 1.35; }
-.projeto__ver {
+.behance__marca svg { width: 25px; height: 25px; fill: currentColor; }
+.behance__texto { flex: 1; padding-inline: 2px 6px; }
+.behance__seta {
   display: grid; place-items: center;
   flex: none;
   width: 48px; height: 48px;
   border-radius: 50%;
-  border: 1px solid var(--linha-forte);
-  transition: transform 450ms var(--ease-out), background-color 250ms ease, color 250ms ease, border-color 250ms ease;
+  border: 1px solid rgb(255 255 255 / .3);
+  transition: transform 700ms var(--ease-out), background-color 420ms ease, color 420ms ease, border-color 420ms ease;
 }
-.projeto__ver svg { width: 18px; height: 18px; }
-
-.projeto__link:focus-visible .projeto__titulo { font-weight: 820; font-stretch: 96%; }
-.projeto__link:focus-visible .projeto__ver { background: var(--nevoa); color: var(--abismo); border-color: var(--nevoa); }
+.behance__seta svg { width: 18px; height: 18px; }
+.behance:active { transform: scale(.98); transition-duration: 90ms; }
+.behance:focus-visible .behance__seta { transform: rotate(45deg); background: #fff; color: var(--cobalto); }
 
 @media (hover: hover) and (pointer: fine) {
-  .projeto__link:hover .projeto__midia img { transform: scale(1.035); }
-  .projeto__link:hover .projeto__midia::after { opacity: 1; animation: varrer 1.1s var(--ease-out) both; }
-  .projeto__link:hover .projeto__titulo { font-weight: 820; font-stretch: 96%; }
-  .projeto__link:hover .projeto__ver { background: var(--nevoa); color: var(--abismo); border-color: var(--nevoa); transform: rotate(45deg); }
+  .behance:hover { box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), 0 22px 48px -26px rgb(31 79 255 / 1); }
+  .behance:hover .behance__seta { transform: rotate(45deg); background: #fff; border-color: #fff; color: var(--cobalto); }
 }
 
-@keyframes varrer {
-  from { --varre: 0deg; }
-  to { --varre: 360deg; }
-}
-
-@media (min-width: 768px) {
-  .projetos__grade { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: end; }
-}
-
-.projetos__mais { display: flex; margin-top: clamp(48px, 8vh, 96px); }
 @media (max-width: 599px) {
-  .projetos__mais .botao { flex: 1 1 100%; }
+  .behance { flex: 1 1 100%; gap: 12px; min-height: 64px; padding: 6px; font-size: 1rem; }
+  .behance__marca { width: 52px; height: 52px; }
+  .behance__marca svg { width: 23px; height: 23px; }
+  .behance__seta { width: 42px; height: 42px; }
+  .behance__texto { text-align: center; }
 }
-/* celular estreito: o rótulo curto cabe numa linha; "os projetos" continua para leitores de tela */
+/* celular estreito: o texto fica numa linha (a seta sai; o logo já diz para onde vai)
+   e "completo" some da tela, mas continua para leitores de tela */
 @media (max-width: 459px) {
-  .botao__extra {
+  .behance { padding-right: 18px; }
+  .behance__seta { display: none; }
+  .behance__extra {
     position: absolute;
     width: 1px; height: 1px;
     margin: -1px;
@@ -875,43 +1153,6 @@ h1, h2, h3 { font-weight: inherit; }
     clip-path: inset(50%);
     white-space: nowrap;
   }
-}
-
-/* ---------- Sobre ---------- */
-
-.sobre__wrap { display: grid; gap: clamp(48px, 7vw, 96px); align-items: center; }
-
-.sobre__destaque {
-  max-width: 22ch;
-  margin-top: clamp(32px, 6vh, 64px);
-  font-size: clamp(1.65rem, 3.3vw, 3.2rem);
-  line-height: 1.12;
-  font-weight: 200;
-  font-stretch: 116%;
-  letter-spacing: -.012em;
-  text-wrap: balance;
-}
-
-.sobre__corpo { max-width: 52ch; margin-top: 28px; color: var(--prata); text-wrap: pretty; }
-
-.sobre__marca svg {
-  width: min(72%, 340px);
-  height: auto;
-  margin-inline: auto;
-  fill: none;
-  stroke: var(--eletrico);
-  stroke-width: 1.7;
-  overflow: visible;
-  filter: drop-shadow(0 0 8px rgb(76 141 255 / .7));
-}
-.js .sobre__marca svg { visibility: hidden; }
-.js.sem-webgl .sobre__marca svg { visibility: visible; }
-
-@media (min-width: 900px) {
-  .sobre__wrap { grid-template-columns: repeat(12, minmax(0, 1fr)); }
-  .sobre__texto { grid-column: 1 / span 7; }
-  .sobre__marca { grid-column: 8 / span 5; }
-  .sobre__marca svg { width: min(100%, 460px); }
 }
 
 /* ---------- Contato ---------- */
@@ -982,41 +1223,56 @@ h1, h2, h3 { font-weight: inherit; }
 
 /* ---------- Sem WebGL: fundos de cada seção em CSS ---------- */
 
-/* serviços e contato: o mesmo brilho líquido */
+/* serviços, projetos e contato: o mesmo brilho líquido */
 .sem-webgl .servicos, .no-js .servicos,
 .sem-webgl .contato, .no-js .contato {
   background:
     radial-gradient(36vmax 26vmax at 78% 50%, rgb(76 141 255 / .38), transparent 70%),
     radial-gradient(30vmax 22vmax at 96% 86%, rgb(31 79 255 / .4), transparent 70%);
 }
-.sem-webgl .projetos,
-.no-js .projetos {
-  background: radial-gradient(circle at 110% 30%, transparent 44vmax, rgb(76 141 255 / .45) 44.2vmax, rgb(31 79 255 / .12) 46vmax, transparent 54vmax);
+.sem-webgl .projetos, .no-js .projetos {
+  background:
+    radial-gradient(34vmax 24vmax at 50% 58%, rgb(76 141 255 / .3), transparent 70%),
+    radial-gradient(26vmax 20vmax at 8% 88%, rgb(31 79 255 / .32), transparent 70%),
+    radial-gradient(22vmax 16vmax at 92% 12%, rgb(31 79 255 / .26), transparent 70%);
 }
 
 /* ---------- Movimento reduzido ---------- */
 
 @media (prefers-reduced-motion: reduce) {
-  .botao, .botao__icone, .projeto__midia img, .projeto__ver, .movimento, .camada, .cartao__seta {
+  .botao, .botao__icone, .movimento, .camada, .cartao__seta, .galeria__seta, .behance, .behance__seta {
     transition-property: background-color, border-color, color, opacity, box-shadow;
   }
-  .botao:active, .movimento:active { transform: none; }
-  .botao:hover .botao__icone, .projeto__link:hover .projeto__midia img, .projeto__link:hover .projeto__ver,
+  .botao:active, .movimento:active, .galeria__seta:active, .behance:active { transform: none; }
+  .botao:hover .botao__icone, .behance:hover .behance__seta, .behance:focus-visible .behance__seta,
   .cartao__acao:hover .cartao__seta, .cartao__acao:focus-visible .cartao__seta { transform: none; }
-  .projeto__link:hover .projeto__midia::after { animation: none; --varre: 360deg; }
+  .behance::before { animation: none; }
   .link::after, .menu, .menu.is-aberto, .topo { transition: none; }
   .movimento { display: none; }
-  .carga__vl path { stroke-dashoffset: 0; }
-  .carga.is-saindo { clip-path: none; opacity: 0; transition: opacity 300ms ease; }
-  .carga.is-saindo .carga__centro { transform: none; }
+  .estrela { display: none; }
+  .galeria__rolo { transition: none; }
+  .galeria__base, .sobre__corpo { transition: opacity 300ms ease; translate: none !important; }
+  .carga.is-saindo { opacity: 0; transition: opacity 300ms ease; }
+  .carga.is-saindo .carga__metade { transform: none; }
 }
 
 /* ---------- Impressão ---------- */
 
 @media print {
-  .luz, .luz-reserva, .topo, .menu, .hero__linhas, .pular, .carga { display: none !important; }
+  .luz, .luz-reserva, .topo, .menu, .hero__linhas, .pular, .carga, .estrela { display: none !important; }
   html, body { background: #fff; color: #000; }
   .hero__titulo, .secao__titulo, .contato__email { mix-blend-mode: normal; color: #000; }
   .hero, .contato { min-height: auto; }
+  .sobre { height: auto !important; }
+  .sobre__palco { position: static !important; height: auto !important; }
+  .acende__fina { opacity: 0 !important; }
+  .acende__forte { opacity: 1 !important; color: #000 !important; text-shadow: none !important; }
+  .sobre__corpo { opacity: 1 !important; }
   .cartao { break-inside: avoid; background: none; border-color: #999; color: #000; }
+  .galeria__tela, .galeria__base, .galeria__foco, .behance::before { display: none !important; }
+  .galeria__palco { height: auto !important; }
+  .galeria__lista { position: static !important; display: grid !important; grid-template-columns: repeat(3, 1fr); overflow: visible; }
+  .galeria .obra { position: static !important; width: auto !important; height: auto !important; margin: 0 !important; opacity: 1 !important; break-inside: avoid; }
+  .galeria .obra__img { display: block !important; }
+  .obra__link { color: #000; }
 }

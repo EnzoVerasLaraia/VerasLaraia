@@ -61,18 +61,21 @@
   </script>
 </head>
 <body>
-  <!-- Pré-carregamento: o contorno do VL se desenha enquanto a página carrega (main.js) -->
+  <!-- Pré-carregamento (main.js: iniciarCarga): uma linha de luz atravessa a tela pelo meio
+       do nome e cada letra engrossa, de thin a black, quando a luz passa por ela. No fim a
+       tela se abre ao meio, cortada pela linha. As duas metades têm o mesmo nome; cada uma
+       mostra a sua metade dele. -->
   <div class="carga" aria-hidden="true" data-carga>
-    <div class="carga__centro">
-      <svg class="carga__vl" viewBox="-8 -8 395 401" focusable="false">
-        <path pathLength="1" d="M149.101 384.5H174.409L94.9946 186.814V246.295L149.101 384.5Z"/>
-        <path pathLength="1" d="M211.062 384.5H233.752L377.745 20.6185H353.309L211.062 384.5Z"/>
-        <path pathLength="1" d="M172.664 219.179H198.844V132.582L175.282 101.092V19.7437H314.039V0.5H149.974V70.4772L172.664 101.092V219.179Z"/>
-        <path pathLength="1" d="M74.0502 179.817V122.96L25.1798 0.5H0.744629L74.0502 179.817Z"/>
-      </svg>
+    <div class="carga__metade carga__metade--cima">
+      <div class="carga__quadro"><p class="carga__nome" data-carga-nome>Veras Laraia</p></div>
     </div>
-    <span class="carga__num" data-carga-num>000</span>
-    <span class="carga__nome">Veras Laraia Design</span>
+    <div class="carga__metade carga__metade--baixo">
+      <div class="carga__quadro">
+        <p class="carga__nome" data-carga-nome>Veras Laraia</p>
+        <span class="carga__num" data-carga-num>000</span>
+      </div>
+    </div>
+    <div class="carga__linha"></div>
   </div>
 
   <!-- Ícones (WhatsApp e Behance: Simple Icons, CC0) e marca VL -->
@@ -91,6 +94,12 @@
     </symbol>
     <symbol id="i-seta" viewBox="0 0 24 24">
       <path d="M6.5 17.5 17.5 6.5M8.5 6.5h9v9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-voltar" viewBox="0 0 24 24">
+      <path d="M19 12H5M11 5.5 4.5 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-avancar" viewBox="0 0 24 24">
+      <path d="M5 12h14M13 5.5l6.5 6.5-6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
     </symbol>
     <symbol id="i-check" viewBox="0 0 20 20">
       <circle cx="10" cy="10" r="10" fill="currentColor"/>
@@ -119,9 +128,9 @@
     <div class="topo__lado">
       <nav class="topo__nav" aria-label="Principal">
         <ul>
+          <li><a class="link" href="#sobre">Sobre</a></li>
           <li><a class="link" href="#servicos">Serviços</a></li>
           <li><a class="link" href="#projetos">Projetos</a></li>
-          <li><a class="link" href="#sobre">Sobre</a></li>
           <li><a class="link" href="#contato">Contato</a></li>
         </ul>
       </nav>
@@ -141,9 +150,9 @@
   <div class="menu" id="menu" data-menu>
     <nav class="menu__nav" aria-label="Menu">
       <ul>
+        <li><a href="#sobre">Sobre</a></li>
         <li><a href="#servicos">Serviços</a></li>
         <li><a href="#projetos">Projetos</a></li>
-        <li><a href="#sobre">Sobre</a></li>
         <li><a href="#contato">Contato</a></li>
       </ul>
     </nav>
@@ -191,6 +200,17 @@
             <a class="link" href="#projetos">Ver projetos</a>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- ============ Sobre ============
+         A frase fica logo abaixo do título, alinhada com ele, com o mesmo morph
+         da abertura e dos títulos (data-morph): letras thin que engrossam onde a luz passa. -->
+    <section class="secao sobre" id="sobre" aria-labelledby="sobre-titulo" data-secao="sobre">
+      <div class="wrap sobre__grade">
+        <h2 class="secao__titulo sobre__titulo" id="sobre-titulo" data-morph>Sobre</h2>
+        <p class="sobre__destaque" data-morph>Marca, site, vídeo e redes sociais feitos pela mesma pessoa, para que tudo fale a mesma língua.</p>
+        <p class="sobre__corpo">Meu estilo é moderno, gosto de projetos que fogem do convencional. Trabalho com marcas, empresas e profissionais que precisam se destacar no feed, na tela e no papel.</p>
       </div>
     </section>
 
@@ -450,73 +470,18 @@
     </section>
 
     <!-- ============ Projetos ============
-         Dois trabalhos em destaque e o link para o portfólio completo no Behance.
-         Para trocar uma capa: salve a imagem em assets/projetos/ com o mesmo nome
-         (as duas larguras, 1280 e 720 px) ou mude o "src" e o "srcset" da imagem. -->
+         Por enquanto, só o título e o botão do Behance. -->
     <section class="secao projetos" id="projetos" aria-labelledby="projetos-titulo" data-secao="projetos">
-      <div class="wrap">
-        <div class="secao__topo">
-          <h2 class="secao__titulo" id="projetos-titulo" data-morph>Projetos</h2>
-          <p class="secao__intro">Dois trabalhos recentes. O portfólio completo, com processo e detalhes, está no Behance.</p>
-        </div>
-
-        <ul class="projetos__grade" role="list">
-          <li class="projeto projeto--ms">
-            <a class="projeto__link" href="https://www.behance.net/gallery/243723465/Identidade-Visual-Evento-Microsoft-AI-Experience" target="_blank" rel="noopener">
-              <span class="projeto__midia">
-                <img src="assets/projetos/ms-ai-experience-1280.webp" srcset="assets/projetos/ms-ai-experience-720.webp 720w, assets/projetos/ms-ai-experience-1280.webp 1280w" sizes="(min-width: 768px) 56vw, 100vw" alt="" width="1280" height="1213" loading="lazy" decoding="async">
-              </span>
-              <span class="projeto__info">
-                <span class="projeto__texto">
-                  <span class="projeto__titulo">Microsoft AI Experience</span>
-                  <span class="projeto__tipo">Identidade visual de evento</span>
-                </span>
-                <span class="projeto__ver" aria-hidden="true"><svg focusable="false"><use href="#i-seta"/></svg></span>
-                <span class="sr-only">(abre no Behance)</span>
-              </span>
-            </a>
-          </li>
-          <li class="projeto projeto--india">
-            <a class="projeto__link" href="https://www.behance.net/gallery/195370111/Identidade-Visual-India-Pratas" target="_blank" rel="noopener">
-              <span class="projeto__midia">
-                <img src="assets/projetos/india-pratas-1280.webp" srcset="assets/projetos/india-pratas-720.webp 720w, assets/projetos/india-pratas-1280.webp 1280w" sizes="(min-width: 768px) 40vw, 100vw" alt="" width="1280" height="1263" loading="lazy" decoding="async">
-              </span>
-              <span class="projeto__info">
-                <span class="projeto__texto">
-                  <span class="projeto__titulo">India Pratas</span>
-                  <span class="projeto__tipo">Identidade visual</span>
-                </span>
-                <span class="projeto__ver" aria-hidden="true"><svg focusable="false"><use href="#i-seta"/></svg></span>
-                <span class="sr-only">(abre no Behance)</span>
-              </span>
-            </a>
-          </li>
-        </ul>
-
-        <div class="projetos__mais">
-          <a class="botao botao--contorno" href="https://www.behance.net/enzolaraia04" target="_blank" rel="noopener">
-            <span>Ver todos <span class="botao__extra">os projetos </span>no Behance</span>
-            <span class="botao__icone" aria-hidden="true"><svg focusable="false"><use href="#i-behance"/></svg></span>
-          </a>
-        </div>
+      <div class="wrap secao__topo">
+        <h2 class="secao__titulo" id="projetos-titulo" data-morph>Projetos</h2>
       </div>
-    </section>
 
-    <!-- ============ Sobre ============ -->
-    <section class="secao sobre" id="sobre" aria-labelledby="sobre-titulo" data-secao="sobre">
-      <div class="wrap sobre__wrap">
-        <div class="sobre__texto">
-          <h2 class="secao__titulo" id="sobre-titulo" data-morph>Sobre</h2>
-          <p class="sobre__destaque">Marca, site, vídeo e redes sociais feitos pela mesma pessoa, para que tudo fale a mesma língua.</p>
-          <p class="sobre__corpo">Meu estilo é moderno, gosto de projetos que fogem do convencional. Trabalho com marcas, empresas e profissionais que precisam se destacar no feed, na tela e no papel.</p>
-        </div>
-        <div class="sobre__marca" aria-hidden="true">
-          <svg viewBox="-12 -12 403 409" focusable="false" data-linhas="sobre">
-            <g data-figura>
-              <path pathLength="1" d="M149.101 384.5H174.409L94.9946 186.814V246.295L149.101 384.5ZM211.062 384.5H233.752L377.745 20.6185H353.309L211.062 384.5ZM172.664 219.179H198.844V132.582L175.282 101.092V19.7437H314.039V0.5H149.974V70.4772L172.664 101.092V219.179ZM74.0502 179.817V122.96L25.1798 0.5H0.744629L74.0502 179.817Z"/>
-            </g>
-          </svg>
-        </div>
+      <div class="wrap projetos__mais">
+        <a class="behance" href="https://www.behance.net/enzolaraia04" target="_blank" rel="noopener">
+          <span class="behance__marca" aria-hidden="true"><svg focusable="false"><use href="#i-behance"/></svg></span>
+          <span class="behance__texto">Ver portfólio <span class="behance__extra">completo </span>no Behance</span>
+          <span class="behance__seta" aria-hidden="true"><svg focusable="false"><use href="#i-seta"/></svg></span>
+        </a>
       </div>
     </section>
 

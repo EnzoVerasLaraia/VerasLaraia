@@ -1,8 +1,9 @@
 /*!
  * Veras Laraia Design · linhas de luz (WebGL)
  *  - o contorno do VL desenhado como luz, com pulsos que percorrem as linhas
- *  - um fundo por seção: brilho na abertura, brilho líquido (serviços e
- *    contato) e anel neon (projetos), com passagens longas entre elas
+ *  - o fundo: brilho na abertura e brilho líquido (serviços, projetos e contato),
+ *    com passagens longas entre eles; no sobre, uma luz acompanha a leitura
+ *  - tinta: um fluido azul que o cursor mexe, somado de leve ao fundo
  *  - campo(x, y): quanta luz chega a um ponto da tela (usado no morph das letras)
  *
  * As medidas são em px de CSS, com origem no canto superior esquerdo da tela.
@@ -79,18 +80,22 @@
     'const vec3 GELO = vec3(0.839, 0.902, 1.0);'
   ].join('\n');
 
+  // seções com fundo próprio, na ordem: abertura, serviços, projetos, contato
   var FS_FUNDO = [
     'uniform vec2 uRes;',
     'uniform vec2 uEscala;',
     'uniform vec2 uVp;',
     'uniform float uTempo;',
-    'uniform vec2 uSec[5];',
+    'uniform vec2 uSec[4];',
     'uniform float uBorda;',
     'uniform vec3 uMouse;',
-    'uniform vec4 uAnel;',
-    'uniform vec4 uFontes[6];',
-    'uniform vec3 uSobre;',
+    'uniform vec4 uFontes[9];',
+    'uniform vec4 uFoco;',
     'uniform float uGrao;',
+    '#ifdef TINTA',
+    'uniform sampler2D uTinta;',
+    'uniform float uFluido;',
+    '#endif',
     COMUM,
     'float hash(vec2 p) {',
     '  vec3 p3 = fract(vec3(p.xyx) * 0.1031);',
@@ -124,28 +129,7 @@
     '  e += 0.18 * gauss(p - vec2(uVp.x * 0.06, topo + h * 0.04), h * 0.3);',
     '  return e;',
     '}',
-    // projetos: anel neon que gira com a rolagem
-    'vec3 anel(vec2 p) {',
-    '  vec2 q = p - uAnel.xy;',
-    '  float r = length(q);',
-    '  float ang = atan(q.y, q.x);',
-    '  float R = uAnel.z;',
-    '  float d = r - R;',
-    '  float forca = 0.5 + 0.5 * sin(ang + uAnel.w * 0.7);',
-    '  float nucleo = exp(-d * d / 4.0);',
-    '  float halo = exp(-abs(d) / 22.0) * 0.5 + exp(-abs(d) / 130.0) * 0.24;',
-    '  halo *= d < 0.0 ? 1.0 : 0.55;',
-    '  float tom = 0.5 + 0.5 * sin(ang * 1.6 + uAnel.w);',
-    '  vec3 cor = mix(COBALTO, vec3(0.36, 0.78, 1.0), tom);',
-    '  vec3 c = (cor * halo + mix(cor, GELO, 0.75) * nucleo * 0.85) * (0.35 + 0.65 * forca);',
-    '  float d2 = r - R * 0.8;',
-    '  float n2 = exp(-d2 * d2 / 2.5);',
-    '  float b2 = exp(-abs(d2) / 16.0) * 0.3 + exp(-abs(d2) / 70.0) * 0.1;',
-    '  vec3 cor2 = mix(ELETRICO, vec3(0.42, 0.40, 1.0), tom);',
-    '  c += (cor2 * b2 + GELO * n2 * 0.42) * (0.3 + 0.7 * (1.0 - forca));',
-    '  return c;',
-    '}',
-    // serviços e contato: brilho líquido (três gaussianas com o espaço torcido por ruído)
+    // serviços, projetos e contato: brilho líquido (três gaussianas com o espaço torcido por ruído)
     'float liquido(vec2 p, vec4 a, vec4 b, vec4 c) {',
     '  vec2 w = vec2(ruido(p / 360.0 + vec2(uTempo * 0.04, 1.7)), ruido(p / 360.0 + vec2(4.1, uTempo * 0.035))) - 0.5;',
     '  vec2 q = p + w * 230.0;',
@@ -157,17 +141,23 @@
     '  float wH = faixa(uSec[0], p.y);',
     '  float wS = faixa(uSec[1], p.y);',
     '  float wP = faixa(uSec[2], p.y);',
-    '  float wB = faixa(uSec[3], p.y);',
-    '  float wC = faixa(uSec[4], p.y);',
+    '  float wC = faixa(uSec[3], p.y);',
     '  float E = 0.08 + 0.05 * p.y / uVp.y;',
     '  if (wH > 0.002) E += wH * heroLuz(p);',
     '  if (wS > 0.002) E += wS * liquido(p, uFontes[0], uFontes[1], uFontes[2]);',
-    '  if (wB > 0.002) E += wB * 0.4 * gauss(p - uSobre.xy, uSobre.z);',
+    '  if (wP > 0.002) E += wP * liquido(p, uFontes[6], uFontes[7], uFontes[8]);',
     '  if (wC > 0.002) E += wC * liquido(p, uFontes[3], uFontes[4], uFontes[5]);',
+    // sobre: a luz que passa atrás da palavra que está acendendo
+    '  if (uFoco.w > 0.001) E += uFoco.w * 0.3 * gauss(p - uFoco.xy, uFoco.z);',
     '  vec2 dm = p - uMouse.xy;',
     '  E += uMouse.z * 0.2 * exp(-dot(dm, dm) / (2.0 * 240.0 * 240.0));',
     '  vec3 col = rampa(E);',
-    '  if (wP > 0.002) col += wP * anel(p);',
+    '#ifdef TINTA',
+    '  if (uFluido > 0.001) {',
+    '    vec3 t = max(texture2D(uTinta, gl_FragCoord.xy / uRes).rgb, 0.0);',
+    '    col += (1.0 - exp(-t * 1.6)) * 0.42 * uFluido;',
+    '  }',
+    '#endif',
     '  vec2 uv = p / uVp - 0.5;',
     '  col *= 1.0 - 0.3 * smoothstep(0.3, 0.9, length(uv * vec2(1.0, 1.15)));',
     '  col += (hash(gl_FragCoord.xy + fract(uTempo * 7.13) * 91.0) - 0.5) * uGrao;',
@@ -260,6 +250,394 @@
   ].join('\n');
 
   /* ---------------------------------------------------------
+     Tinta: um fluido que o cursor mexe, somado de leve ao fundo.
+     Simulação de fluido estável na GPU, pelo mesmo caminho do
+     WebGL-Fluid-Simulation de Pavel Dobryakov (licença MIT):
+     respingos → vórtices → divergência → pressão → gradiente → advecção.
+     A tinta é azul, fica atrás do conteúdo e some em um a dois segundos.
+     --------------------------------------------------------- */
+
+  var TINTA = {
+    sim: 72,           // resolução da velocidade (lado menor da tela)
+    cor: 320,          // resolução da tinta
+    iteracoes: 14,     // passos da pressão
+    pressao: 0.8,      // quanto da pressão anterior fica (começo mais rápido)
+    vortice: 16,       // redemoinhos
+    dissVel: 1.1,      // o movimento acalma em cerca de 1 s
+    dissCor: 1.9,      // a cor apaga um pouco depois
+    raio: 0.3,         // tamanho do respingo (% da tela)
+    forca: 5200,       // empurrão do cursor
+    vida: 4            // s sem mexer até a simulação parar
+  };
+
+  var VS_TINTA = [
+    'attribute vec2 aPos;',
+    'uniform vec2 uTexel;',
+    'varying vec2 vUv; varying vec2 vL; varying vec2 vR; varying vec2 vT; varying vec2 vB;',
+    'void main() {',
+    '  vUv = aPos * 0.5 + 0.5;',
+    '  vL = vUv - vec2(uTexel.x, 0.0); vR = vUv + vec2(uTexel.x, 0.0);',
+    '  vT = vUv + vec2(0.0, uTexel.y); vB = vUv - vec2(0.0, uTexel.y);',
+    '  gl_Position = vec4(aPos, 0.0, 1.0);',
+    '}'
+  ].join('\n');
+
+  var VARY = 'varying vec2 vUv; varying vec2 vL; varying vec2 vR; varying vec2 vT; varying vec2 vB;\n';
+
+  var FS_RESPINGO = VARY + [
+    'uniform sampler2D uAlvo;',
+    'uniform float uAspecto;',
+    'uniform vec2 uPonto;',
+    'uniform vec3 uCor;',
+    'uniform float uRaio;',
+    'void main() {',
+    '  vec2 p = vUv - uPonto;',
+    '  p.x *= uAspecto;',
+    '  gl_FragColor = vec4(texture2D(uAlvo, vUv).xyz + exp(-dot(p, p) / uRaio) * uCor, 1.0);',
+    '}'
+  ].join('\n');
+
+  // uDesloc: a rolagem da página leva a tinta junto com o conteúdo
+  var FS_ADVECCAO = VARY + [
+    'uniform sampler2D uVel;',
+    'uniform sampler2D uFonte;',
+    'uniform vec2 uTexelVel;',
+    'uniform vec2 uDesloc;',
+    'uniform float uDt;',
+    'uniform float uDiss;',
+    'void main() {',
+    '  vec2 c = vUv - uDt * texture2D(uVel, vUv).xy * uTexelVel - uDesloc;',
+    '  float dentro = step(0.0, c.y) * step(c.y, 1.0);',
+    '  gl_FragColor = dentro * texture2D(uFonte, c) / (1.0 + uDiss * uDt);',
+    '}'
+  ].join('\n');
+
+  var FS_DIVERGENCIA = VARY + [
+    'uniform sampler2D uVel;',
+    'void main() {',
+    '  float L = texture2D(uVel, vL).x;',
+    '  float R = texture2D(uVel, vR).x;',
+    '  float T = texture2D(uVel, vT).y;',
+    '  float B = texture2D(uVel, vB).y;',
+    '  vec2 C = texture2D(uVel, vUv).xy;',
+    '  if (vL.x < 0.0) L = -C.x;',
+    '  if (vR.x > 1.0) R = -C.x;',
+    '  if (vT.y > 1.0) T = -C.y;',
+    '  if (vB.y < 0.0) B = -C.y;',
+    '  gl_FragColor = vec4(0.5 * (R - L + T - B), 0.0, 0.0, 1.0);',
+    '}'
+  ].join('\n');
+
+  var FS_ROTACIONAL = VARY + [
+    'uniform sampler2D uVel;',
+    'void main() {',
+    '  float L = texture2D(uVel, vL).y;',
+    '  float R = texture2D(uVel, vR).y;',
+    '  float T = texture2D(uVel, vT).x;',
+    '  float B = texture2D(uVel, vB).x;',
+    '  gl_FragColor = vec4(0.5 * (R - L - T + B), 0.0, 0.0, 1.0);',
+    '}'
+  ].join('\n');
+
+  var FS_VORTICE = VARY + [
+    'uniform sampler2D uVel;',
+    'uniform sampler2D uRot;',
+    'uniform float uForca;',
+    'uniform float uDt;',
+    'void main() {',
+    '  float L = texture2D(uRot, vL).x;',
+    '  float R = texture2D(uRot, vR).x;',
+    '  float T = texture2D(uRot, vT).x;',
+    '  float B = texture2D(uRot, vB).x;',
+    '  float C = texture2D(uRot, vUv).x;',
+    '  vec2 f = 0.5 * vec2(abs(T) - abs(B), abs(R) - abs(L));',
+    '  f /= length(f) + 0.0001;',
+    '  f *= uForca * C;',
+    '  f.y *= -1.0;',
+    '  vec2 v = texture2D(uVel, vUv).xy + f * uDt;',
+    '  gl_FragColor = vec4(clamp(v, -1000.0, 1000.0), 0.0, 1.0);',
+    '}'
+  ].join('\n');
+
+  var FS_PRESSAO = VARY + [
+    'uniform sampler2D uPressao;',
+    'uniform sampler2D uDiv;',
+    'void main() {',
+    '  float L = texture2D(uPressao, vL).x;',
+    '  float R = texture2D(uPressao, vR).x;',
+    '  float T = texture2D(uPressao, vT).x;',
+    '  float B = texture2D(uPressao, vB).x;',
+    '  float d = texture2D(uDiv, vUv).x;',
+    '  gl_FragColor = vec4((L + R + B + T - d) * 0.25, 0.0, 0.0, 1.0);',
+    '}'
+  ].join('\n');
+
+  var FS_GRADIENTE = VARY + [
+    'uniform sampler2D uPressao;',
+    'uniform sampler2D uVel;',
+    'void main() {',
+    '  float L = texture2D(uPressao, vL).x;',
+    '  float R = texture2D(uPressao, vR).x;',
+    '  float T = texture2D(uPressao, vT).x;',
+    '  float B = texture2D(uPressao, vB).x;',
+    '  gl_FragColor = vec4(texture2D(uVel, vUv).xy - vec2(R - L, T - B), 0.0, 1.0);',
+    '}'
+  ].join('\n');
+
+  var FS_ESCALA = VARY + [
+    'uniform sampler2D uTex;',
+    'uniform float uValor;',
+    'void main() { gl_FragColor = uValor * texture2D(uTex, vUv); }'
+  ].join('\n');
+
+  // Textura de meia precisão que aceita ser alvo de desenho (ou null)
+  function formatoTinta(gl, gl2) {
+    var f;
+    if (gl2) {
+      if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) return null;
+      f = { interno: gl.RGBA16F, formato: gl.RGBA, tipo: gl.HALF_FLOAT };
+    } else {
+      var meia = gl.getExtension('OES_texture_half_float');
+      if (!meia || !gl.getExtension('OES_texture_half_float_linear')) return null;
+      gl.getExtension('EXT_color_buffer_half_float');
+      f = { interno: gl.RGBA, formato: gl.RGBA, tipo: meia.HALF_FLOAT_OES };
+    }
+    var teste = criarAlvo(gl, f, 4, 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, teste.fbo);
+    var ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    apagarAlvo(gl, teste);
+    return ok ? f : null;
+  }
+
+  function criarAlvo(gl, f, w, h) {
+    var tex = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, f.interno, w, h, 0, f.formato, f.tipo, null);
+    var fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    return { tex: tex, fbo: fbo, w: w, h: h, tx: 1 / w, ty: 1 / h };
+  }
+
+  function apagarAlvo(gl, a) {
+    if (!a) return;
+    gl.deleteTexture(a.tex);
+    gl.deleteFramebuffer(a.fbo);
+  }
+
+  function alvoDuplo(gl, f, w, h) {
+    return {
+      ler: criarAlvo(gl, f, w, h),
+      escrever: criarAlvo(gl, f, w, h),
+      trocar: function () { var t = this.ler; this.ler = this.escrever; this.escrever = t; }
+    };
+  }
+
+  function ligar(gl, alvo, unidade) {
+    gl.activeTexture(gl.TEXTURE0 + unidade);
+    gl.bindTexture(gl.TEXTURE_2D, alvo.tex);
+    return unidade;
+  }
+
+  function desenharEm(gl, alvo) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, alvo.fbo);
+    gl.viewport(0, 0, alvo.w, alvo.h);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  function Tinta(luz, gl2, prec) {
+    var gl = luz.gl;
+    this.gl = gl;
+    this.ok = false;
+    this.forca = 0;    // quanto a tinta aparece no fundo (0 com a simulação parada)
+    this.relogio = 0;
+    this.vivo = -99;
+    this.fase = Math.random() * 6.28;
+    this.giro = 0;
+    this.fmt = formatoTinta(gl, gl2);
+    if (!this.fmt) return;
+    function prog(fs, unis) {
+      return luz._programa(VS_TINTA, prec + fs, ['aPos'], ['uTexel'].concat(unis));
+    }
+    this.pRespingo = prog(FS_RESPINGO, ['uAlvo', 'uAspecto', 'uPonto', 'uCor', 'uRaio']);
+    this.pAdv = prog(FS_ADVECCAO, ['uVel', 'uFonte', 'uTexelVel', 'uDesloc', 'uDt', 'uDiss']);
+    this.pDiv = prog(FS_DIVERGENCIA, ['uVel']);
+    this.pRot = prog(FS_ROTACIONAL, ['uVel']);
+    this.pVort = prog(FS_VORTICE, ['uVel', 'uRot', 'uForca', 'uDt']);
+    this.pPress = prog(FS_PRESSAO, ['uPressao', 'uDiv']);
+    this.pGrad = prog(FS_GRADIENTE, ['uPressao', 'uVel']);
+    this.pEsc = prog(FS_ESCALA, ['uTex', 'uValor']);
+    if (!this.pRespingo || !this.pAdv || !this.pDiv || !this.pRot || !this.pVort ||
+        !this.pPress || !this.pGrad || !this.pEsc) return;
+    this.ok = true;
+  }
+
+  // As texturas acompanham a proporção da tela (a tinta é recriada, vazia)
+  Tinta.prototype.dimensionar = function (vw, vh) {
+    var gl = this.gl, f = this.fmt;
+    var asp = vw / Math.max(1, vh);
+    function res(r) { return asp >= 1 ? [Math.round(r * asp), r] : [r, Math.round(r / asp)]; }
+    var s = res(TINTA.sim), c = res(TINTA.cor);
+    if (this.vel && this.vel.ler.w === s[0] && this.vel.ler.h === s[1] &&
+        this.cor.ler.w === c[0] && this.cor.ler.h === c[1]) return;
+    this.liberar();
+    this.vel = alvoDuplo(gl, f, s[0], s[1]);
+    this.pressao = alvoDuplo(gl, f, s[0], s[1]);
+    this.div = criarAlvo(gl, f, s[0], s[1]);
+    this.rot = criarAlvo(gl, f, s[0], s[1]);
+    this.cor = alvoDuplo(gl, f, c[0], c[1]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  };
+
+  Tinta.prototype.liberar = function () {
+    var gl = this.gl;
+    if (!this.vel) return;
+    [this.vel, this.pressao, this.cor].forEach(function (d) { apagarAlvo(gl, d.ler); apagarAlvo(gl, d.escrever); });
+    apagarAlvo(gl, this.div);
+    apagarAlvo(gl, this.rot);
+    this.vel = null;
+  };
+
+  // Azul que passeia entre o cobalto e o elétrico, com um toque de gelo
+  Tinta.prototype._cor = function (k) {
+    this.fase += 0.021;
+    var f = 0.5 + 0.5 * Math.sin(this.fase);
+    var a = 0.075 * k;
+    return [(0.12 + 0.2 * f) * a, (0.31 + 0.26 * f) * a, a];
+  };
+
+  Tinta.prototype._splat = function (alvo, u, v, cor, raio, asp) {
+    var gl = this.gl, p = this.pRespingo;
+    gl.useProgram(p.prog);
+    gl.uniform2f(p.u.uTexel, alvo.ler.tx, alvo.ler.ty);
+    gl.uniform1i(p.u.uAlvo, ligar(gl, alvo.ler, 0));
+    gl.uniform1f(p.u.uAspecto, asp);
+    gl.uniform2f(p.u.uPonto, u, v);
+    gl.uniform3f(p.u.uCor, cor[0], cor[1], cor[2]);
+    gl.uniform1f(p.u.uRaio, raio);
+    desenharEm(gl, alvo.escrever);
+    alvo.trocar();
+  };
+
+  // tipo 1: o cursor passou (dx, dy em px); tipo 2: clique (um respingo que se abre)
+  Tinta.prototype._respingo = function (x, y, dx, dy, tipo, vw, vh) {
+    var asp = vw / vh;
+    var u = x / vw, v = 1 - y / vh;
+    var raio = TINTA.raio / 100 * (asp > 1 ? asp : 1);
+    if (tipo === 2) {
+      this._splat(this.cor, u, v, this._cor(3.2), raio * 2.4, asp);
+      this.giro += 0.7;
+      for (var k = 0; k < 6; k++) {
+        var a = this.giro + k / 6 * Math.PI * 2;
+        var cx = Math.cos(a), cy = Math.sin(a);
+        this._splat(this.vel, u + cx * 0.012 / asp, v + cy * 0.012, [cx * 420, cy * 420, 0], raio * 1.3, asp);
+      }
+      return;
+    }
+    this._splat(this.vel, u, v, [dx / vw * TINTA.forca, -dy / vh * TINTA.forca, 0], raio, asp);
+    this._splat(this.cor, u, v, this._cor(1), raio, asp);
+  };
+
+  Tinta.prototype._simular = function (dt, desloc) {
+    var gl = this.gl, vel = this.vel, pr = this.pressao, s, i;
+
+    s = this.pRot;
+    gl.useProgram(s.prog);
+    gl.uniform2f(s.u.uTexel, vel.ler.tx, vel.ler.ty);
+    gl.uniform1i(s.u.uVel, ligar(gl, vel.ler, 0));
+    desenharEm(gl, this.rot);
+
+    s = this.pVort;
+    gl.useProgram(s.prog);
+    gl.uniform2f(s.u.uTexel, vel.ler.tx, vel.ler.ty);
+    gl.uniform1i(s.u.uVel, ligar(gl, vel.ler, 0));
+    gl.uniform1i(s.u.uRot, ligar(gl, this.rot, 1));
+    gl.uniform1f(s.u.uForca, TINTA.vortice);
+    gl.uniform1f(s.u.uDt, dt);
+    desenharEm(gl, vel.escrever);
+    vel.trocar();
+
+    s = this.pDiv;
+    gl.useProgram(s.prog);
+    gl.uniform2f(s.u.uTexel, vel.ler.tx, vel.ler.ty);
+    gl.uniform1i(s.u.uVel, ligar(gl, vel.ler, 0));
+    desenharEm(gl, this.div);
+
+    s = this.pEsc;
+    gl.useProgram(s.prog);
+    gl.uniform2f(s.u.uTexel, pr.ler.tx, pr.ler.ty);
+    gl.uniform1i(s.u.uTex, ligar(gl, pr.ler, 0));
+    gl.uniform1f(s.u.uValor, TINTA.pressao);
+    desenharEm(gl, pr.escrever);
+    pr.trocar();
+
+    s = this.pPress;
+    gl.useProgram(s.prog);
+    gl.uniform2f(s.u.uTexel, vel.ler.tx, vel.ler.ty);
+    gl.uniform1i(s.u.uDiv, ligar(gl, this.div, 1));
+    for (i = 0; i < TINTA.iteracoes; i++) {
+      gl.uniform1i(s.u.uPressao, ligar(gl, pr.ler, 0));
+      desenharEm(gl, pr.escrever);
+      pr.trocar();
+    }
+
+    s = this.pGrad;
+    gl.useProgram(s.prog);
+    gl.uniform2f(s.u.uTexel, vel.ler.tx, vel.ler.ty);
+    gl.uniform1i(s.u.uPressao, ligar(gl, pr.ler, 0));
+    gl.uniform1i(s.u.uVel, ligar(gl, vel.ler, 1));
+    desenharEm(gl, vel.escrever);
+    vel.trocar();
+
+    s = this.pAdv;
+    gl.useProgram(s.prog);
+    gl.uniform2f(s.u.uTexel, vel.ler.tx, vel.ler.ty);
+    gl.uniform2f(s.u.uTexelVel, vel.ler.tx, vel.ler.ty);
+    gl.uniform2f(s.u.uDesloc, 0, desloc);
+    gl.uniform1f(s.u.uDt, dt);
+    gl.uniform1i(s.u.uVel, ligar(gl, vel.ler, 0));
+    gl.uniform1i(s.u.uFonte, 0);
+    gl.uniform1f(s.u.uDiss, TINTA.dissVel);
+    desenharEm(gl, vel.escrever);
+    vel.trocar();
+
+    gl.uniform2f(s.u.uTexel, this.cor.ler.tx, this.cor.ler.ty);
+    gl.uniform1i(s.u.uVel, ligar(gl, vel.ler, 0));
+    gl.uniform1i(s.u.uFonte, ligar(gl, this.cor.ler, 1));
+    gl.uniform1f(s.u.uDiss, TINTA.dissCor);
+    desenharEm(gl, this.cor.escrever);
+    this.cor.trocar();
+  };
+
+  // t: { ligado, respingos: [x, y, dx, dy, tipo, ...], rolagem (px) }
+  Tinta.prototype.passo = function (t, dt, vw, vh, triangulo) {
+    var gl = this.gl;
+    this.relogio += dt;
+    var R = t.respingos, n = R.length;
+    if (!t.ligado) { this.forca = 0; this.vivo = -99; return; }
+    if (n) this.vivo = this.relogio;
+    if (this.relogio - this.vivo > TINTA.vida || !this.vel) { this.forca = 0; return; }
+
+    gl.disable(gl.BLEND);
+    gl.bindBuffer(gl.ARRAY_BUFFER, triangulo);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    for (var i = 0; i + 4 < n; i += 5) this._respingo(R[i], R[i + 1], R[i + 2], R[i + 3], R[i + 4], vw, vh);
+    this._simular(Math.max(dt, 1 / 240), t.rolagem / vh);
+    // nos últimos instantes a tinta some de vez (sem degrau quando a simulação para)
+    this.forca = Math.min(1, (TINTA.vida - (this.relogio - this.vivo)) / 0.6);
+  };
+
+  /* ---------------------------------------------------------
      Motor
      --------------------------------------------------------- */
 
@@ -277,13 +655,20 @@
     this._segs = [];
     this._media = 0;
     this._contagem = 0;
+    this.tinta = null;
 
     var attrs = {
       alpha: false, antialias: false, depth: false, stencil: false,
       premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance'
     };
-    var gl = null;
-    try { gl = canvas.getContext('webgl', attrs) || canvas.getContext('experimental-webgl', attrs); } catch (e) { gl = null; }
+    // WebGL 2 quando houver (a tinta precisa de texturas de meia precisão); os shaders
+    // são GLSL ES 1.0, que funcionam nos dois
+    var gl = null, gl2 = false;
+    try {
+      if (opcoes.tinta) gl = canvas.getContext('webgl2', attrs);
+      if (gl) gl2 = true;
+      else gl = canvas.getContext('webgl', attrs) || canvas.getContext('experimental-webgl', attrs);
+    } catch (e) { gl = null; }
     if (!gl) return;
     this.gl = gl;
 
@@ -291,8 +676,13 @@
       gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT).precision > 0;
     var prec = 'precision ' + (alta ? 'highp' : 'mediump') + ' float;\n';
 
-    this.pf = this._programa(VS_FUNDO, prec + FS_FUNDO, ['aPos'], [
-      'uRes', 'uEscala', 'uVp', 'uTempo', 'uSec', 'uBorda', 'uMouse', 'uAnel', 'uFontes', 'uSobre', 'uGrao'
+    if (opcoes.tinta && alta) {
+      var tinta = new Tinta(this, gl2, prec);
+      if (tinta.ok) this.tinta = tinta;
+    }
+
+    this.pf = this._programa(VS_FUNDO, prec + (this.tinta ? '#define TINTA\n' : '') + FS_FUNDO, ['aPos'], [
+      'uRes', 'uEscala', 'uVp', 'uTempo', 'uSec', 'uBorda', 'uMouse', 'uFontes', 'uFoco', 'uGrao', 'uTinta', 'uFluido'
     ]);
     this.pl = this._programa('precision highp float;\n' + VS_LINHAS, prec + FS_LINHAS, ['aAB', 'aCanto', 'aS', 'aPulso'], [
       'uVp', 'uR', 'uFase', 'uDesenho', 'uPulso', 'uFigM', 'uFigT', 'uFigC', 'uMouse'
@@ -445,6 +835,7 @@
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
     this.vw = w;
     this.vh = h;
+    if (this.tinta && !this.perdido) this.tinta.dimensionar(w, h);
   };
 
   // Atualiza a posição das figuras para o quadro e prepara os pontos de luz do campo
@@ -562,17 +953,22 @@
       soma += e.mouse[2] * Math.exp(-(dx * dx + dy * dy) / (2 * 120 * 120));
     }
 
-    // fundo de cada seção
-    var S = e.secoes, bd = e.borda;
-    var wS = faixa(S[1], y, bd), wP = faixa(S[2], y, bd), wC = faixa(S[4], y, bd);
-    if (wS > 0.002) soma += wS * fontes(e.fontes, 0, x, y) * 1.1;
-    if (wP > 0.002) {
-      var A = e.anel;
-      dx = x - A[0]; dy = y - A[1];
-      var r = Math.sqrt(dx * dx + dy * dy);
-      var d1 = (r - A[2]) / 58, d2b = (r - A[2] * 0.8) / 44;
-      soma += wP * (Math.exp(-d1 * d1) * 1.05 + Math.exp(-d2b * d2b) * 0.6);
+    // luzes que só as letras sentem (main.js): [x, y, raio, força]
+    var LZ = e.luzes;
+    if (LZ) {
+      for (i = 0; i < LZ.length; i++) {
+        var lz = LZ[i];
+        if (lz[3] < 0.001) continue;
+        dx = x - lz[0]; dy = y - lz[1];
+        soma += lz[3] * Math.exp(-(dx * dx + dy * dy) / (2 * lz[2] * lz[2]));
+      }
     }
+
+    // fundo: serviços, projetos e contato
+    var S = e.secoes, bd = e.borda;
+    var wS = faixa(S[1], y, bd), wP = faixa(S[2], y, bd), wC = faixa(S[3], y, bd);
+    if (wS > 0.002) soma += wS * fontes(e.fontes, 0, x, y) * 1.1;
+    if (wP > 0.002) soma += wP * fontes(e.fontes, 6, x, y) * 1.1;
     if (wC > 0.002) soma += wC * fontes(e.fontes, 3, x, y) * 1.1;
     return soma;
   };
@@ -599,6 +995,17 @@
   Luz.prototype.desenhar = function (e) {
     var gl = this.gl;
     if (!gl || this.perdido) return;
+    // a resolução muda logo antes de desenhar: mudar depois apagaria o quadro (piscada preta)
+    if (this._novaQualidade) {
+      this._novaQualidade = false;
+      this.redimensionar();
+    }
+
+    // 0. a tinta anda um passo (desenha nas próprias texturas)
+    var tinta = this.tinta;
+    if (tinta && e.tinta) tinta.passo(e.tinta, e.dt || 1 / 60, this.vw, this.vh, this.triangulo);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
     var W = this.canvas.width, H = this.canvas.height;
     gl.viewport(0, 0, W, H);
 
@@ -613,17 +1020,23 @@
     gl.uniform2f(u.uEscala, W / this.vw, H / this.vh);
     gl.uniform2f(u.uVp, this.vw, this.vh);
     gl.uniform1f(u.uTempo, e.tempo % 1000);
-    var sec = this._sec || (this._sec = new Float32Array(10));
-    for (var i = 0; i < 5; i++) { sec[i * 2] = e.secoes[i][0]; sec[i * 2 + 1] = e.secoes[i][1]; }
+    var sec = this._sec || (this._sec = new Float32Array(8));
+    for (var i = 0; i < 4; i++) { sec[i * 2] = e.secoes[i][0]; sec[i * 2 + 1] = e.secoes[i][1]; }
     gl.uniform2fv(u.uSec, sec);
     gl.uniform1f(u.uBorda, e.borda);
     gl.uniform3f(u.uMouse, e.mouse[0], e.mouse[1], e.mouse[2]);
-    gl.uniform4f(u.uAnel, e.anel[0], e.anel[1], e.anel[2], e.anel[3]);
-    var fon = this._fon || (this._fon = new Float32Array(24));
-    for (i = 0; i < 6; i++) for (var j = 0; j < 4; j++) fon[i * 4 + j] = e.fontes[i][j];
+    var fon = this._fon || (this._fon = new Float32Array(36));
+    for (i = 0; i < 9; i++) for (var j = 0; j < 4; j++) fon[i * 4 + j] = e.fontes[i][j];
     gl.uniform4fv(u.uFontes, fon);
-    gl.uniform3f(u.uSobre, e.sobre[0], e.sobre[1], e.sobre[2]);
+    var fo = e.foco || [0, 0, 1, 0];
+    gl.uniform4f(u.uFoco, fo[0], fo[1], fo[2], fo[3]);
     gl.uniform1f(u.uGrao, e.grao);
+    if (tinta && tinta.cor) {
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, tinta.cor.ler.tex);
+      gl.uniform1i(u.uTinta, 0);
+      gl.uniform1f(u.uFluido, tinta.forca);
+    }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     // 2. linhas (somadas por cima)
@@ -677,7 +1090,7 @@
       this.qualidade = Math.max(0.55, this.qualidade - 0.15);
       this._contagem = 0;
       this._media = 0;
-      this.redimensionar();
+      this._novaQualidade = true;
     }
   };
 
