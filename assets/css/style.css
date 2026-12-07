@@ -348,45 +348,32 @@ h1, h2, h3 { font-weight: inherit; }
   .botao:hover .botao__icone { transform: scale(1.03); background: #12317c; }
 }
 
-/* A estrela da borda (main.js: iniciarEstrelas): um SVG com o contorno do botão
-   e seis traços empilhados, do brilho largo e fraco à cabeça branca. Todos
-   andam juntos; cada um tem o seu comprimento (--l, em % do contorno), então
-   o rastro apaga atrás da cabeça. A animação é a mesma para todos; o atraso
-   negativo, proporcional a --l, alinha as pontas dos traços. */
-.estrela {
-  position: absolute; left: -14px; top: -14px;
-  width: calc(100% + 28px); height: calc(100% + 28px);
-  max-width: none;
-  overflow: visible;
+/* A linha de luz que dá a volta nos botões, como os pulsos que correm pelo VL.
+   A mesma em todos (Behance, botões brancos e os dos cartões): um arco de um
+   gradiente cônico, recortado só na borda, girando em 5 s. --luz-borda é a cor
+   do arco: clara nos botões azuis e escuros, azul nos brancos (onde o claro sumiria).
+   Os botões com borda de 1 px recebem o anel por cima dela (--luz-fora). */
+.behance::before,
+.botao::before,
+.cartao__acao::before {
+  content: "";
+  position: absolute; inset: calc(var(--luz-fora, 0px) * -1);
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(from var(--giro), transparent 0deg 250deg, var(--luz-borda, rgb(214 230 255 / .9)) 330deg, transparent 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   pointer-events: none;
-  fill: none;
-  stroke-linecap: round;
+  animation: girar 5s linear infinite;
 }
-.estrela__traco {
-  stroke: var(--eletrico);
-  stroke-dasharray: var(--l) calc(100 - var(--l));
-  stroke-dashoffset: 0;
-  animation: estrela 4.8s linear infinite;
-  animation-delay: calc((var(--l) / 100 - 1) * 4.8s);
-}
-.estrela__traco--brilho { stroke: var(--cobalto); }
-.estrela__traco--claro { stroke: var(--gelo); }
-.estrela__traco--cabeca { stroke: #fff; }
-@keyframes estrela {
-  from { stroke-dashoffset: 0; }
-  to { stroke-dashoffset: -100; }
-}
+.botao { --luz-fora: 1px; --luz-borda: var(--cobalto); }
+.cartao__acao { --luz-fora: 1px; }
+.parado .behance::before,
+.parado .botao::before,
+.parado .cartao__acao::before { animation: none; }
 
-/* nos botões dos cartões ela só corre com o cursor em cima ou com o foco */
-.cartao__acao .estrela { opacity: 0; transition: opacity 400ms ease; }
-.cartao__acao .estrela__traco { animation-play-state: paused; }
-.cartao__acao:focus-visible .estrela { opacity: 1; }
-.cartao__acao:focus-visible .estrela__traco { animation-play-state: running; }
-@media (hover: hover) and (pointer: fine) {
-  .cartao__acao:hover .estrela { opacity: 1; }
-  .cartao__acao:hover .estrela__traco { animation-play-state: running; }
-}
-.parado .estrela { display: none; }
+@keyframes girar { to { --giro: 360deg; } }
 
 .link {
   position: relative;
@@ -706,6 +693,74 @@ h1, h2, h3 { font-weight: inherit; }
   .sobre__corpo { grid-column: 8 / span 5; }
 }
 
+/* ---------- Marcas: faixa de logos em loop ---------- */
+
+/* Os logos são SVGs brancos, todos com a mesma opacidade. Cada um tem a sua
+   altura (--h, no HTML) para que pesem igual na faixa: os largos ficam mais
+   baixos, os altos mais altos; todos centrados na mesma linha.
+   O main.js copia o grupo até cobrir a tela; cada cópia anda a própria
+   largura (o vão final faz parte dela), então o loop não tem emenda. */
+.marcas {
+  --escala: .74;
+  --marcas-vao: clamp(48px, 7vw, 120px);
+  position: relative;
+  padding-block: clamp(24px, 6vh, 72px);
+}
+.marcas__faixa {
+  display: flex;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+}
+.marcas__grupo {
+  flex: none;
+  display: flex; align-items: center;
+  gap: var(--marcas-vao);
+  padding-right: var(--marcas-vao);
+}
+.marcas__item {
+  flex: none;
+  display: grid; place-items: center;
+  height: calc(72px * var(--escala));
+}
+.marcas__item img {
+  width: auto;
+  height: calc(var(--h) * var(--escala));
+  opacity: .62;
+  transition: opacity 450ms ease, transform 600ms var(--ease-out);
+}
+/* hover: o logo cresce um pouco e acende; a faixa continua andando */
+@media (hover: hover) and (pointer: fine) {
+  .marcas__item:hover img {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+@media (min-width: 900px) {
+  .marcas { --escala: 1.15; }
+}
+@media (min-width: 1280px) {
+  .marcas { --escala: 1.35; }
+}
+
+.marcas__faixa.is-andando .marcas__grupo {
+  animation: marcas var(--marcas-dur, 40s) linear infinite;
+  will-change: transform;
+}
+@keyframes marcas { to { transform: translateX(-100%); } }
+
+/* Sem JS, com movimento reduzido ou pausado: uma fileira parada e centrada */
+.no-js .marcas__faixa, .parado .marcas__faixa { justify-content: center; -webkit-mask-image: none; mask-image: none; }
+.no-js .marcas__grupo, .parado .marcas__faixa .marcas__grupo {
+  flex: 0 1 auto;
+  flex-wrap: wrap; justify-content: center;
+  row-gap: 20px;
+  padding-inline: var(--borda);
+  animation: none;
+  will-change: auto;
+}
+.parado [data-marcas-copia] { display: none; }
+
 /* ---------- Serviços ---------- */
 
 .servicos { padding-bottom: clamp(56px, 9vh, 112px); }
@@ -878,7 +933,12 @@ h1, h2, h3 { font-weight: inherit; }
   overflow: visible;
   will-change: transform;
 }
-.trilho-ativo .cartao { flex: none; width: clamp(320px, 26vw, 400px); }
+.trilho-ativo .cartao { flex: none; width: clamp(min(80vw, 320px), 26vw, 400px); }
+/* celular: o mesmo trilho, com cartões e vão menores */
+@media (max-width: 599px) {
+  .trilho-ativo .servicos__lista { gap: 14px; }
+  .trilho-ativo .cartao__midia { height: clamp(140px, 22svh, 200px); }
+}
 .trilho-ativo .servicos__progresso {
   display: block;
   position: absolute; left: var(--borda); right: var(--borda); bottom: clamp(20px, 5vh, 48px);
@@ -1089,22 +1149,7 @@ h1, h2, h3 { font-weight: inherit; }
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), 0 20px 44px -28px rgb(31 79 255 / .9);
   transition: box-shadow 700ms var(--ease-out), transform 160ms var(--ease-out);
 }
-/* a linha de luz que dá a volta no botão, como os pulsos que correm pelo VL */
-.behance::before {
-  content: "";
-  position: absolute; inset: 0;
-  border-radius: inherit;
-  padding: 1.5px;
-  background: conic-gradient(from var(--giro), transparent 0deg 250deg, rgb(214 230 255 / .9) 330deg, transparent 360deg);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  pointer-events: none;
-  animation: girar 5s linear infinite;
-}
-.parado .behance::before { animation: none; }
-
-@keyframes girar { to { --giro: 360deg; } }
+/* a linha de luz em volta: a mesma dos outros botões (ver "Botões e links") */
 
 .behance__marca {
   display: grid; place-items: center;
@@ -1246,10 +1291,11 @@ h1, h2, h3 { font-weight: inherit; }
   .botao:active, .movimento:active, .galeria__seta:active, .behance:active { transform: none; }
   .botao:hover .botao__icone, .behance:hover .behance__seta, .behance:focus-visible .behance__seta,
   .cartao__acao:hover .cartao__seta, .cartao__acao:focus-visible .cartao__seta { transform: none; }
-  .behance::before { animation: none; }
+  .behance::before, .botao::before, .cartao__acao::before { animation: none; }
   .link::after, .menu, .menu.is-aberto, .topo { transition: none; }
   .movimento { display: none; }
-  .estrela { display: none; }
+  .marcas__item img { transition: opacity 300ms ease; }
+  .marcas__item:hover img { transform: none; }
   .galeria__rolo { transition: none; }
   .galeria__base, .sobre__corpo { transition: opacity 300ms ease; translate: none !important; }
   .carga.is-saindo { opacity: 0; transition: opacity 300ms ease; }
@@ -1259,7 +1305,10 @@ h1, h2, h3 { font-weight: inherit; }
 /* ---------- Impressão ---------- */
 
 @media print {
-  .luz, .luz-reserva, .topo, .menu, .hero__linhas, .pular, .carga, .estrela { display: none !important; }
+  .luz, .luz-reserva, .topo, .menu, .hero__linhas, .pular, .carga, [data-marcas-copia] { display: none !important; }
+  .marcas__grupo { animation: none !important; flex-wrap: wrap; justify-content: center; }
+  .marcas__item img { filter: invert(1); opacity: 1; }
+  .botao::before, .cartao__acao::before { display: none !important; }
   html, body { background: #fff; color: #000; }
   .hero__titulo, .secao__titulo, .contato__email { mix-blend-mode: normal; color: #000; }
   .hero, .contato { min-height: auto; }
