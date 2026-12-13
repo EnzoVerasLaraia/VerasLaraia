@@ -242,7 +242,7 @@
 
       <div class="servicos__pista" data-pista>
         <div class="servicos__palco" data-palco>
-          <ul class="servicos__lista" role="list" data-trilho>
+          <ul class="servicos__lista" id="servicos-lista" role="list" data-trilho>
             <li class="cartao">
               <div class="cartao__midia" aria-hidden="true">
                 <div class="pilha">
@@ -482,6 +482,20 @@
           </ul>
 
           <div class="servicos__progresso" aria-hidden="true"><span data-progresso></span></div>
+
+          <!-- Celular e tablet: setas, contador e barra para passar os cartões -->
+          <div class="servicos__controles" data-controles>
+            <button class="servicos__seta" type="button" data-anterior aria-label="Serviço anterior" aria-controls="servicos-lista">
+              <svg focusable="false" aria-hidden="true"><use href="#i-voltar"/></svg>
+            </button>
+            <div class="servicos__indicador" aria-hidden="true">
+              <span class="servicos__contador"><b data-atual>01</b> / <span data-total>06</span></span>
+              <span class="servicos__barra"><span data-barra></span></span>
+            </div>
+            <button class="servicos__seta" type="button" data-proximo aria-label="Próximo serviço" aria-controls="servicos-lista">
+              <svg focusable="false" aria-hidden="true"><use href="#i-avancar"/></svg>
+            </button>
+          </div>
         </div>
       </div>
     </section>

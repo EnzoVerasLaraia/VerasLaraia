@@ -397,13 +397,14 @@
   }
 
   /* ---------------------------------------------------------
-     Serviços: trilho horizontal preso à rolagem (computador e
-     celular). Os cartões passam na horizontal e, no último,
-     a página volta a rolar normalmente.
+     Serviços: trilho horizontal preso à rolagem (só no computador).
+     Os cartões passam na horizontal e, no último, a página volta
+     a rolar normalmente. No celular e no tablet a rolagem da
+     página não mexe nos cartões: é um carrossel com setas.
      --------------------------------------------------------- */
 
   var trilho = { ativo: false, topo: 0, curso: 0, p: 0 };
-  var mqTrilho = window.matchMedia('(min-height: 520px) and (prefers-reduced-motion: no-preference)');
+  var mqTrilho = window.matchMedia('(min-width: 1024px) and (min-height: 520px) and (prefers-reduced-motion: no-preference)');
 
   function iniciarTrilho() {
     var pista = $('[data-pista]');
@@ -460,6 +461,61 @@
 
     aoMudar(mqTrilho, function () { trilho.medir(); medirTudo(); });
     trilho.medir();
+    iniciarCarrossel(lista);
+  }
+
+  // Celular e tablet: setas, contador e barra de progresso do carrossel
+  function iniciarCarrossel(lista) {
+    var ctrl = $('[data-controles]');
+    if (!ctrl) return;
+    var ant = $('[data-anterior]', ctrl), prox = $('[data-proximo]', ctrl);
+    var atualEl = $('[data-atual]', ctrl), totalEl = $('[data-total]', ctrl);
+    var barra = $('[data-barra]', ctrl);
+    var cartoes = $$('.cartao', lista);
+    var n = cartoes.length;
+    var pendente = false;
+    if (!n || !ant || !prox) return;
+    function dois(x) { return (x < 10 ? '0' : '') + x; }
+    if (totalEl) totalEl.textContent = dois(n);
+
+    function ligado() { return !trilho.ativo && lista.scrollWidth > lista.clientWidth + 2; }
+    // posição de rolagem em que cada cartão encosta na margem
+    function posicao(i) { return cartoes[i].offsetLeft - cartoes[0].offsetLeft; }
+
+    function indice() {
+      var x = lista.scrollLeft, melhor = 0, dist = Infinity;
+      for (var i = 0; i < n; i++) {
+        var d = Math.abs(posicao(i) - x);
+        if (d < dist) { dist = d; melhor = i; }
+      }
+      return melhor;
+    }
+
+    function atualizar() {
+      pendente = false;
+      if (!ligado()) { lista.classList.remove('no-fim'); return; }
+      var max = lista.scrollWidth - lista.clientWidth;
+      var x = lista.scrollLeft;
+      var noFim = x >= max - 4;
+      var i = noFim ? n - 1 : indice();
+      if (atualEl) atualEl.textContent = dois(i + 1);
+      if (barra) barra.style.transform = 'scaleX(' + limitar(1 / n + (1 - 1 / n) * (x / max), 0, 1).toFixed(4) + ')';
+      ant.disabled = x <= 4;
+      prox.disabled = noFim;
+      lista.classList.toggle('no-fim', noFim);
+    }
+    function agendar() { if (!pendente) { pendente = true; requestAnimationFrame(atualizar); } }
+
+    function ir(passo) {
+      var i = limitar(indice() + passo, 0, n - 1);
+      var suave = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      lista.scrollTo({ left: posicao(i), behavior: suave ? 'smooth' : 'auto' });
+    }
+    ant.addEventListener('click', function () { ir(-1); });
+    prox.addEventListener('click', function () { ir(1); });
+    lista.addEventListener('scroll', agendar, { passive: true });
+    window.addEventListener('resize', agendar);
+    atualizar();
   }
 
   /* ---------------------------------------------------------

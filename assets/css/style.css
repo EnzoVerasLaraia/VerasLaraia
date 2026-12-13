@@ -776,8 +776,15 @@ h1, h2, h3 { font-weight: inherit; }
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
   scroll-padding-inline: var(--borda);
-  scrollbar-width: thin;
-  scrollbar-color: rgb(150 180 255 / .3) transparent;
+  scrollbar-width: none;
+  /* o cartão seguinte aparece cortado e some aos poucos na borda: há mais para passar */
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent);
+          mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent);
+}
+.servicos__lista::-webkit-scrollbar { display: none; }
+.servicos__lista.no-fim {
+  -webkit-mask-image: none;
+          mask-image: none;
 }
 
 /* Vidro sem desfoque: o brilho líquido passa pela parte de cima do cartão
@@ -900,6 +907,62 @@ h1, h2, h3 { font-weight: inherit; }
 
 .servicos__progresso { display: none; }
 
+/* Celular e tablet: setas + contador + barra, abaixo do carrossel */
+.servicos__controles {
+  display: flex; align-items: center; gap: 14px;
+  padding: 4px var(--borda) 0;
+}
+.servicos__seta {
+  display: grid; place-items: center;
+  flex: none;
+  width: 48px; height: 48px;
+  border-radius: 50%;
+  background: rgb(214 230 255 / .05);
+  border: 1px solid rgb(150 180 255 / .22);
+  color: var(--nevoa);
+  cursor: pointer;
+  transition: background-color 200ms ease, border-color 200ms ease, opacity 200ms ease, transform 200ms ease;
+}
+.servicos__seta svg { width: 18px; height: 18px; }
+.servicos__seta:active { transform: scale(.94); }
+.servicos__seta:disabled { opacity: .32; cursor: default; }
+.servicos__seta[data-proximo]:not(:disabled) {
+  background: var(--nevoa);
+  color: var(--abismo);
+  border-color: transparent;
+}
+.servicos__indicador {
+  flex: 1; min-width: 0;
+  display: flex; align-items: center; gap: 14px;
+}
+.servicos__contador {
+  flex: none;
+  color: var(--prata);
+  font-size: .8125rem;
+  letter-spacing: .08em;
+  font-variant-numeric: tabular-nums;
+}
+.servicos__contador b { color: var(--nevoa); font-weight: 600; }
+.servicos__barra {
+  position: relative; flex: 1;
+  height: 2px; border-radius: 2px;
+  background: var(--linha);
+  overflow: hidden;
+}
+.servicos__barra span {
+  position: absolute; inset: 0;
+  background: linear-gradient(90deg, var(--cobalto), var(--gelo));
+  box-shadow: 0 0 10px rgb(76 141 255 / .8);
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 160ms linear;
+}
+.no-js .servicos__controles { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .servicos__seta:not(:disabled):hover { border-color: var(--linha-forte); background: rgb(214 230 255 / .12); }
+  .servicos__seta[data-proximo]:not(:disabled):hover { background: var(--gelo); }
+}
+
 /* Computador sem o trilho (movimento reduzido ou sem JS): grade */
 @media (min-width: 1024px) {
   .servicos__lista {
@@ -910,7 +973,10 @@ h1, h2, h3 { font-weight: inherit; }
     margin-inline: auto;
     padding-block: 0;
     overflow: visible;
+    -webkit-mask-image: none;
+            mask-image: none;
   }
+  .servicos__controles { display: none; }
 }
 
 /* O trilho: o palco fica preso e a lista anda na horizontal com a rolagem */
@@ -934,11 +1000,6 @@ h1, h2, h3 { font-weight: inherit; }
   will-change: transform;
 }
 .trilho-ativo .cartao { flex: none; width: clamp(min(80vw, 320px), 26vw, 400px); }
-/* celular: o mesmo trilho, com cartões e vão menores */
-@media (max-width: 599px) {
-  .trilho-ativo .servicos__lista { gap: 14px; }
-  .trilho-ativo .cartao__midia { height: clamp(140px, 22svh, 200px); }
-}
 .trilho-ativo .servicos__progresso {
   display: block;
   position: absolute; left: var(--borda); right: var(--borda); bottom: clamp(20px, 5vh, 48px);
