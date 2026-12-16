@@ -1,8 +1,9 @@
 /*!
  * Veras Laraia Design · linhas de luz (WebGL)
  *  - o contorno do VL desenhado como luz, com pulsos que percorrem as linhas
- *  - o fundo: brilho na abertura e brilho líquido (serviços, projetos e contato),
- *    com passagens longas entre eles; no sobre, uma luz acompanha a leitura
+ *  - o fundo: brilho na abertura e brilho líquido (sobre, serviços, projetos e
+ *    contato), com passagens longas entre eles. No sobre e nos serviços o líquido
+ *    é mais torcido e tem mais manchas: as anomalias azuis
  *  - tinta: um fluido azul que o cursor mexe, somado de leve ao fundo
  *  - campo(x, y): quanta luz chega a um ponto da tela (usado no morph das letras)
  *
@@ -80,16 +81,17 @@
     'const vec3 GELO = vec3(0.839, 0.902, 1.0);'
   ].join('\n');
 
-  // seções com fundo próprio, na ordem: abertura, serviços, projetos, contato
+  // seções com fundo próprio, na ordem: abertura, serviços, projetos, contato, sobre
+  // fontes do brilho líquido: 0-2 e 9-10 serviços, 3-5 contato, 6-8 projetos, 11-14 sobre
   var FS_FUNDO = [
     'uniform vec2 uRes;',
     'uniform vec2 uEscala;',
     'uniform vec2 uVp;',
     'uniform float uTempo;',
-    'uniform vec2 uSec[4];',
+    'uniform vec2 uSec[5];',
     'uniform float uBorda;',
     'uniform vec3 uMouse;',
-    'uniform vec4 uFontes[9];',
+    'uniform vec4 uFontes[15];',
     'uniform vec4 uFoco;',
     'uniform float uGrao;',
     '#ifdef TINTA',
@@ -129,11 +131,14 @@
     '  e += 0.18 * gauss(p - vec2(uVp.x * 0.06, topo + h * 0.04), h * 0.3);',
     '  return e;',
     '}',
-    // serviços, projetos e contato: brilho líquido (três gaussianas com o espaço torcido por ruído)
-    'float liquido(vec2 p, vec4 a, vec4 b, vec4 c) {',
+    // brilho líquido: gaussianas com o espaço torcido por ruído (k: quanto torce).
+    // Uma fonte vazia é vec4(0, 0, 1, 0).
+    'const vec4 VAZIA = vec4(0.0, 0.0, 1.0, 0.0);',
+    'float liquido(vec2 p, vec4 a, vec4 b, vec4 c, vec4 d, vec4 f, float k) {',
     '  vec2 w = vec2(ruido(p / 360.0 + vec2(uTempo * 0.04, 1.7)), ruido(p / 360.0 + vec2(4.1, uTempo * 0.035))) - 0.5;',
-    '  vec2 q = p + w * 230.0;',
+    '  vec2 q = p + w * k;',
     '  float e = a.w * gauss(q - a.xy, a.z) + b.w * gauss(q - b.xy, b.z) + c.w * gauss(q - c.xy, c.z);',
+    '  e += d.w * gauss(q - d.xy, d.z) + f.w * gauss(q - f.xy, f.z);',
     '  return smoothstep(0.04, 1.0, e) * 1.55;',
     '}',
     'void main() {',
@@ -142,11 +147,13 @@
     '  float wS = faixa(uSec[1], p.y);',
     '  float wP = faixa(uSec[2], p.y);',
     '  float wC = faixa(uSec[3], p.y);',
+    '  float wA = faixa(uSec[4], p.y);',
     '  float E = 0.08 + 0.05 * p.y / uVp.y;',
     '  if (wH > 0.002) E += wH * heroLuz(p);',
-    '  if (wS > 0.002) E += wS * liquido(p, uFontes[0], uFontes[1], uFontes[2]);',
-    '  if (wP > 0.002) E += wP * liquido(p, uFontes[6], uFontes[7], uFontes[8]);',
-    '  if (wC > 0.002) E += wC * liquido(p, uFontes[3], uFontes[4], uFontes[5]);',
+    '  if (wS > 0.002) E += wS * liquido(p, uFontes[0], uFontes[1], uFontes[2], uFontes[9], uFontes[10], 300.0);',
+    '  if (wP > 0.002) E += wP * liquido(p, uFontes[6], uFontes[7], uFontes[8], VAZIA, VAZIA, 230.0);',
+    '  if (wC > 0.002) E += wC * liquido(p, uFontes[3], uFontes[4], uFontes[5], VAZIA, VAZIA, 230.0);',
+    '  if (wA > 0.002) E += wA * liquido(p, uFontes[11], uFontes[12], uFontes[13], uFontes[14], VAZIA, 320.0);',
     // sobre: a luz que passa atrás da palavra que está acendendo
     '  if (uFoco.w > 0.001) E += uFoco.w * 0.3 * gauss(p - uFoco.xy, uFoco.z);',
     '  vec2 dm = p - uMouse.xy;',
@@ -964,19 +971,21 @@
       }
     }
 
-    // fundo: serviços, projetos e contato
-    var S = e.secoes, bd = e.borda;
+    // fundo: serviços, projetos, contato e (mais de leve) o sobre
+    var S = e.secoes, bd = e.borda, F = e.fontes;
     var wS = faixa(S[1], y, bd), wP = faixa(S[2], y, bd), wC = faixa(S[3], y, bd);
-    if (wS > 0.002) soma += wS * fontes(e.fontes, 0, x, y) * 1.1;
-    if (wP > 0.002) soma += wP * fontes(e.fontes, 6, x, y) * 1.1;
-    if (wC > 0.002) soma += wC * fontes(e.fontes, 3, x, y) * 1.1;
+    var wA = S[4] ? faixa(S[4], y, bd) : 0;
+    if (wS > 0.002) soma += wS * (fontes(F, 0, 3, x, y) + fontes(F, 9, 2, x, y)) * 1.1;
+    if (wP > 0.002) soma += wP * fontes(F, 6, 3, x, y) * 1.1;
+    if (wC > 0.002) soma += wC * fontes(F, 3, 3, x, y) * 1.1;
+    if (wA > 0.002) soma += wA * fontes(F, 11, 4, x, y) * 0.55;
     return soma;
   };
 
-  // três fontes do brilho líquido, a partir de "ini"
-  function fontes(F, ini, x, y) {
+  // n fontes do brilho líquido, a partir de "ini"
+  function fontes(F, ini, n, x, y) {
     var s = 0;
-    for (var i = ini; i < ini + 3; i++) {
+    for (var i = ini; i < ini + n && i < F.length; i++) {
       var dx = x - F[i][0], dy = y - F[i][1];
       s += F[i][3] * Math.exp(-(dx * dx + dy * dy) / (2 * F[i][2] * F[i][2]));
     }
@@ -1020,13 +1029,19 @@
     gl.uniform2f(u.uEscala, W / this.vw, H / this.vh);
     gl.uniform2f(u.uVp, this.vw, this.vh);
     gl.uniform1f(u.uTempo, e.tempo % 1000);
-    var sec = this._sec || (this._sec = new Float32Array(8));
-    for (var i = 0; i < 4; i++) { sec[i * 2] = e.secoes[i][0]; sec[i * 2 + 1] = e.secoes[i][1]; }
+    var sec = this._sec || (this._sec = new Float32Array(10));
+    for (var i = 0; i < 5; i++) {
+      var si = e.secoes[i] || [-SEM_LIMITE, -SEM_LIMITE];
+      sec[i * 2] = si[0]; sec[i * 2 + 1] = si[1];
+    }
     gl.uniform2fv(u.uSec, sec);
     gl.uniform1f(u.uBorda, e.borda);
     gl.uniform3f(u.uMouse, e.mouse[0], e.mouse[1], e.mouse[2]);
-    var fon = this._fon || (this._fon = new Float32Array(36));
-    for (i = 0; i < 9; i++) for (var j = 0; j < 4; j++) fon[i * 4 + j] = e.fontes[i][j];
+    var fon = this._fon || (this._fon = new Float32Array(60));
+    for (i = 0; i < 15; i++) {
+      var fi = e.fontes[i];
+      for (var j = 0; j < 4; j++) fon[i * 4 + j] = fi ? fi[j] : (j === 2 ? 1 : 0);
+    }
     gl.uniform4fv(u.uFontes, fon);
     var fo = e.foco || [0, 0, 1, 0];
     gl.uniform4f(u.uFoco, fo[0], fo[1], fo[2], fo[3]);

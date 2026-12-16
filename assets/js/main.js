@@ -5,8 +5,8 @@
  *  - morph thin → black das letras onde a luz passa
  *  - sobre: a frase acende palavra por palavra com a rolagem
  *  - faixa de logos em loop e trilho horizontal dos serviços
+ *  - vitrine de landing pages, abertas ao vivo numa janela sobre o site
  *  - menu, topo, copiar e-mail e pausa das animações
- *  (a galeria de projetos fica no galeria.js)
  */
 (function () {
   'use strict';
@@ -40,6 +40,7 @@
   function sincronizarParado() {
     doc.classList.toggle('parado', estatico());
     sujo = true;
+    if (parede && parede.sync) parede.sync();
   }
 
   function iniciarPausa() {
@@ -519,6 +520,709 @@
   }
 
   /* ---------------------------------------------------------
+     Projetos: as paredes de sites e de design.
+     Sites: cada cartão abre a página ao vivo num iframe, numa janela sobre o
+     site (<dialog>). Design: cada peça abre grande no visor (outro <dialog>).
+     Os dois nascem do cartão clicado e voltam para ele ao fechar.
+     Ctrl/⌘ + clique (ou sem JS) continua abrindo em nova aba.
+     --------------------------------------------------------- */
+
+  // as paredes (montarParede): a pausa, a janela e o visor falam com elas
+  var paredes = [];
+  var parede = {
+    pausar: function (sim) { paredes.forEach(function (p) { p.pausar(sim); }); },
+    sync: function () { paredes.forEach(function (p) { p.sync(); }); }
+  };
+
+  function iniciarVitrine() {
+    var corpo = $('[data-galeria-palco]');
+    var links = $$('[data-lp]');
+    var pecas = $$('[data-peca]');
+    links.forEach(function (a, i) {
+      a.setAttribute('data-lp-i', i);
+      a.setAttribute('aria-haspopup', 'dialog');
+    });
+    pecas.forEach(function (a, i) {
+      a.setAttribute('data-peca-i', i);
+      a.setAttribute('aria-haspopup', 'dialog');
+    });
+
+    // Capas dos sites: sem a imagem fica o nome do projeto; com a página
+    // inteira (imagem mais alta que 4:5), ela desce dentro do cartão no hover
+    function prepararCapa(li) {
+      var img = $('.lp__capa img', li);
+      if (!img) return;
+      function pronta() {
+        if (!img.naturalWidth) { li.classList.add('sem-capa'); return; }
+        li.classList.remove('sem-capa');
+        var sobra = (img.naturalHeight / img.naturalWidth) / 1.25 - 1;
+        li.classList.toggle('rola', sobra > 0.08);
+        if (sobra > 0.08) li.style.setProperty('--rolar', limitar(1.4 + sobra * 1.2, 2, 9).toFixed(2) + 's');
+      }
+      if (img.complete) pronta();
+      img.addEventListener('load', pronta);
+      img.addEventListener('error', function () { li.classList.add('sem-capa'); });
+    }
+    links.forEach(function (a) { prepararCapa(a.closest('.lp') || a); });
+
+    $$('[data-parede]').forEach(function (palco) {
+      var lista = $('[data-parede-lista]', palco);
+      if (!lista) return;
+      if (palco.getAttribute('data-parede') === 'design') {
+        // muitas peças: cada coluna fica com as suas (1, 6, 11... com 5 colunas)
+        paredes.push(montarParede(palco, lista, {
+          item: '.peca',
+          distribuir: true,
+          colunas: function (w) { return w >= 1280 ? 6 : w >= 900 ? 5 : w >= 600 ? 4 : 2; }
+        }));
+      } else {
+        // poucos sites: cada coluna tem todos, numa ordem diferente
+        paredes.push(montarParede(palco, lista, {
+          item: '.lp',
+          distribuir: false,
+          preparar: prepararCapa,
+          colunas: function (w) { return w >= 1280 ? 5 : w >= 900 ? 4 : w >= 600 ? 3 : 2; }
+        }));
+      }
+    });
+
+    // A linha de luz da borda segue o cursor (um ouvinte só, para cartões e cópias)
+    if (mqFino.matches && corpo) {
+      var pedido = 0, ex = 0, ey = 0, alvo = null;
+      corpo.addEventListener('pointermove', function (e) {
+        ex = e.clientX; ey = e.clientY;
+        alvo = e.target.closest ? e.target.closest('.lp__link, .peca__link') : null;
+        if (pedido || !alvo) return;
+        pedido = requestAnimationFrame(function () {
+          pedido = 0;
+          if (!alvo) return;
+          var r = alvo.getBoundingClientRect();
+          alvo.style.setProperty('--mx', Math.round(ex - r.left) + 'px');
+          alvo.style.setProperty('--my', Math.round(ey - r.top) + 'px');
+        });
+      }, { passive: true });
+    }
+
+    if (links.length) iniciarJanela(links, corpo || document);
+    if (pecas.length) iniciarVisor(pecas, corpo || document);
+  }
+
+  /* Uma parede: colunas que correm em loop.
+     Cada coluna tem um conjunto de cartões e cópias dele até cobrir a altura;
+     o trilho anda exatamente um conjunto e recomeça sem emenda. Com poucos
+     itens (sites) cada coluna tem todos, em ordem girada; com muitos (design)
+     cada coluna fica com os seus. Os originais ficam no primeiro conjunto de
+     alguma coluna (são eles que o teclado e os leitores de tela encontram);
+     as cópias ficam escondidas dos leitores de tela e fora do Tab, mas
+     aceitam o clique. Com o mouse em cima, a parede freia até parar; o foco
+     do teclado traz o cartão para o meio. Fora da tela, com a janela aberta
+     ou com movimento reduzido ou pausado, nada anda (e, nos dois últimos,
+     volta a grade parada).
+     Leveza: só os trilhos se movem (uma camada cada, que a GPU desloca sem
+     redesenhar), devagar; nada é recalculado a cada quadro e as imagens só
+     carregam quando a parede chega perto da tela. */
+  function montarParede(palco, lista, opcoes) {
+    var originais = $$(opcoes.item, lista);
+    var n = originais.length;
+    var VELOCIDADE = 20; // px por segundo
+    var colunasEl = null, colunas = [];
+    var montada = false, larguraMontada = 0;
+    var naTela = false, porJanela = false, perto = false;
+    var api = { pausar: function () {}, sync: function () {} };
+    if (!n) return api;
+
+    function copiar(li) {
+      var c = li.cloneNode(true);
+      c.setAttribute('aria-hidden', 'true');
+      var a = $('a', c);
+      if (a) { a.setAttribute('tabindex', '-1'); a.removeAttribute('aria-haspopup'); }
+      if (perto) $$('img', c).forEach(function (img) { img.loading = 'eager'; });
+      if (opcoes.preparar) opcoes.preparar(c);
+      return c;
+    }
+
+    // as cópias usam as mesmas imagens: quando a parede chega perto, todas
+    // carregam de uma vez (são poucas e pequenas), em vez de pipocar no loop
+    function carregarImagens() {
+      perto = true;
+      $$('img[loading="lazy"]', palco).forEach(function (img) { img.loading = 'eager'; });
+    }
+
+    function desmontar() {
+      colunas.forEach(function (col) { cancelAnimationFrame(col.raf); if (col.anim) col.anim.cancel(); });
+      colunas = [];
+      if (colunasEl) {
+        originais.forEach(function (li) { lista.appendChild(li); });
+        colunasEl.parentNode.removeChild(colunasEl);
+        colunasEl = null;
+      }
+      lista.hidden = false;
+      palco.classList.remove('is-viva');
+      montada = false;
+    }
+
+    function montar() {
+      desmontar();
+      var nCols = opcoes.colunas(palco.clientWidth || window.innerWidth);
+      var distribuir = opcoes.distribuir && n >= nCols * 2;
+      larguraMontada = window.innerWidth;
+      var por = Math.ceil(n / nCols);
+      colunasEl = document.createElement('div');
+      colunasEl.className = 'parede__colunas';
+      colunasEl.style.setProperty('--cols', nCols);
+      palco.classList.add('is-viva');
+      palco.appendChild(colunasEl);
+
+      for (var c = 0; c < nCols; c++) {
+        var col = document.createElement('div');
+        col.className = 'parede__coluna';
+        var trilho = document.createElement('div');
+        trilho.className = 'parede__trilho';
+        var conj = document.createElement('ul');
+        conj.className = 'parede__conjunto';
+        conj.setAttribute('role', 'list');
+        if (distribuir) {
+          for (var i = c; i < n; i += nCols) conj.appendChild(originais[i]);
+        } else {
+          // ordem girada de um jeito diferente em cada coluna (0, n-1, n-2...)
+          var ini = (c * (n - 1)) % n;
+          for (var k = 0; k < n; k++) {
+            var j = (ini + k) % n;
+            var dono = j >= c * por && j < (c + 1) * por;
+            conj.appendChild(dono ? originais[j] : copiar(originais[j]));
+          }
+        }
+        trilho.appendChild(conj);
+        col.appendChild(trilho);
+        colunasEl.appendChild(col);
+        colunas.push({ el: col, trilho: trilho, conj: conj, desce: c % 2 === 1, anim: null, raf: 0, dur: 0, h: 0 });
+      }
+      lista.hidden = true;
+
+      // depois do layout: cópias até cobrir a coluna e o loop de cada uma.
+      // A inclinação 3D entra na própria animação de cada trilho, girando em
+      // volta do centro da parede (transform-origin): as colunas formam um plano
+      // só e cada uma é uma camada que a GPU move sem redesenhar nada.
+      var cs = getComputedStyle(palco);
+      var giro = 'perspective(1800px) rotateX(' + (cs.getPropertyValue('--rx').trim() || '12deg') +
+        ') rotateZ(' + (cs.getPropertyValue('--rz').trim() || '-6deg') + ') ';
+      var rp = palco.getBoundingClientRect();
+      var cx = rp.left + rp.width / 2, cy = rp.top + rp.height / 2;
+      colunas.forEach(function (col, c) {
+        var h = col.conj.offsetHeight;
+        if (!h) return;
+        var copias = Math.ceil(col.el.offsetHeight / h) + 1;
+        for (var k = 0; k < copias; k++) {
+          var extra = document.createElement('ul');
+          extra.className = 'parede__conjunto';
+          extra.setAttribute('aria-hidden', 'true');
+          $$(opcoes.item, col.conj).forEach(function (li) { extra.appendChild(copiar(li)); });
+          col.trilho.appendChild(extra);
+        }
+        col.h = h;
+        col.dur = h / VELOCIDADE * 1000;
+        var rt = col.trilho.getBoundingClientRect();
+        col.trilho.style.transformOrigin = (cx - rt.left).toFixed(1) + 'px ' + (cy - rt.top).toFixed(1) + 'px';
+        var de = col.desce ? -h : 0, ate = col.desce ? 0 : -h;
+        col.anim = col.trilho.animate(
+          [{ transform: giro + 'translate3d(0,' + de + 'px,0)' }, { transform: giro + 'translate3d(0,' + ate + 'px,0)' }],
+          { duration: col.dur, iterations: Infinity, easing: 'linear' }
+        );
+        // cada coluna começa num ponto diferente do caminho
+        col.anim.currentTime = col.dur * ((c * 0.381966) % 1);
+        col.anim.pause();
+        if (sobMouse) col.anim.playbackRate = 0;
+
+        // só o foco do teclado (o clique também foca, e mexer a coluna entre o
+        // apertar e o soltar do mouse faria o clique cair em outro cartão)
+        col.el.addEventListener('focusin', function (e) {
+          var t = e.target;
+          if (t.matches && !t.matches(':focus-visible')) return;
+          centralizar(col, t.closest(opcoes.item));
+        });
+        col.el.addEventListener('focusout', function () { if (!sobMouse) frear(col, 1); });
+      });
+
+      montada = true;
+      aplicar();
+    }
+
+    // a velocidade muda devagar (ease-out em 650 ms): a coluna freia, não trava
+    function frear(col, alvo) {
+      if (!col.anim) return;
+      cancelAnimationFrame(col.raf);
+      var ini = col.anim.playbackRate, t0 = performance.now();
+      function passo(t) {
+        var k = Math.min(1, (t - t0) / 650), e = 1 - Math.pow(1 - k, 3);
+        col.anim.playbackRate = ini + (alvo - ini) * e;
+        if (k < 1) col.raf = requestAnimationFrame(passo);
+      }
+      col.raf = requestAnimationFrame(passo);
+    }
+
+    // teclado: para a coluna com o cartão focado no meio dela
+    function centralizar(col, li) {
+      if (!col.anim || !li || !col.h) return;
+      cancelAnimationFrame(col.raf);
+      col.anim.playbackRate = 0;
+      var y = -(li.offsetTop + li.offsetHeight / 2 - col.el.offsetHeight / 2);
+      var m = ((-y % col.h) + col.h) % col.h; // quanto subiu, dentro de um conjunto
+      var p = col.desce ? 1 - m / col.h : m / col.h;
+      col.anim.currentTime = col.dur * (p % 1);
+    }
+
+    function aplicar() {
+      var anda = montada && naTela && !porJanela;
+      colunas.forEach(function (col) {
+        if (!col.anim) return;
+        if (anda && col.anim.playState !== 'running') col.anim.play();
+        else if (!anda && col.anim.playState === 'running') col.anim.pause();
+      });
+    }
+
+    // mouse em qualquer ponto da parede: todas as colunas dela freiam até parar
+    var sobMouse = false;
+    palco.addEventListener('pointerenter', function (e) {
+      if (e.pointerType !== 'mouse') return;
+      sobMouse = true;
+      colunas.forEach(function (col) { frear(col, 0); });
+    });
+    palco.addEventListener('pointerleave', function (e) {
+      if (e.pointerType !== 'mouse') return;
+      sobMouse = false;
+      colunas.forEach(function (col) { frear(col, 1); });
+    });
+
+    api.pausar = function (sim) { porJanela = sim; aplicar(); };
+
+    api.sync = function () {
+      if (estatico()) { if (montada || colunasEl) desmontar(); return; }
+      if (!montada) montar();
+    };
+
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (en) {
+        naTela = en[0].isIntersecting;
+        if (naTela) palco.classList.add('is-vista');
+        aplicar();
+      }, { rootMargin: '10% 0px' }).observe(palco);
+      var io = new IntersectionObserver(function (en) {
+        if (!en[0].isIntersecting) return;
+        io.disconnect();
+        carregarImagens();
+      }, { rootMargin: '120% 0px' });
+      io.observe(palco);
+    } else {
+      naTela = true;
+      palco.classList.add('is-vista');
+      carregarImagens();
+    }
+
+    var espera = 0;
+    window.addEventListener('resize', function () {
+      clearTimeout(espera);
+      espera = setTimeout(function () {
+        // a barra do celular muda só a altura: a parede fica como está
+        if (montada && window.innerWidth !== larguraMontada) montar();
+      }, 200);
+    });
+    // a altura dos cartões depende da fonte: com a Archivo carregada, remonta
+    // (um conjunto medido com a fonte do sistema daria um degrau no loop)
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () { if (montada) montar(); });
+    }
+
+    api.sync();
+    return api;
+  }
+
+  // ---- A janela: a landing page ao vivo
+  function iniciarJanela(links, area) {
+    var janela = $('[data-janela]');
+    if (!janela || typeof janela.showModal !== 'function') return; // sem <dialog>: nova aba
+    var caixa = $('[data-janela-caixa]', janela);
+    var fundo = $('[data-janela-fundo]', janela);
+    var tela = $('[data-janela-tela]', janela);
+    var tituloEl = $('[data-janela-titulo]', janela);
+    var dominioEl = $('[data-janela-dominio]', janela);
+    var nova = $('[data-janela-nova]', janela);
+    var aviso = $('[data-janela-aviso]', janela);
+    var status = $('[data-janela-status]', janela);
+    var botaoFechar = $('[data-janela-fechar]', janela);
+    var modos = $$('[data-modo]', janela);
+    var mqModos = window.matchMedia('(min-width: 900px)');
+    var CURVA = 'cubic-bezier(.32, .72, 0, 1)';
+    var AVISO = aviso ? aviso.textContent : '';
+    var atual = -1, origem = null, fechando = false;
+    var iframe = null, esperando = null, timerLento = 0, timerTroca = 0;
+
+    function comMovimento() { return !estatico() && !!caixa.animate; }
+
+    function capaDe(a) { return ($('.lp__capa', a) || a).getBoundingClientRect(); }
+
+    // transform que leva a caixa (no lugar final) até o retângulo r
+    function ate(r) {
+      var f = caixa.getBoundingClientRect();
+      var dx = r.left + r.width / 2 - (f.left + f.width / 2);
+      var dy = r.top + r.height / 2 - (f.top + f.height / 2);
+      return 'translate(' + dx.toFixed(1) + 'px, ' + dy.toFixed(1) + 'px) scale(' +
+        (r.width / f.width).toFixed(4) + ', ' + (r.height / f.height).toFixed(4) + ')';
+    }
+
+    function tirarIframe() {
+      esperando = null;
+      iframeAdiado = null;
+      clearTimeout(timerLento);
+      if (iframe && iframe.parentNode) iframe.parentNode.removeChild(iframe);
+      iframe = null;
+    }
+
+    function pronto(f) {
+      if (f !== esperando) return;
+      esperando = null;
+      clearTimeout(timerLento);
+      janela.classList.add('is-pronta');
+      if (status) status.textContent = 'Página carregada.';
+    }
+
+    // Um iframe novo a cada página: trocar o src de um iframe que já está na
+    // página criaria entradas no histórico (o botão voltar navegaria dentro dele).
+    // O iframe só entra na página com a caixa parada, em tamanho real: o Chrome
+    // desenha a página de outro site no tamanho que ela tinha ao entrar e, se a
+    // caixa ainda estava encolhida pela animação de abertura, o site ficava
+    // pequeno no canto da janela (no celular, sobretudo). "adiar" deixa o iframe
+    // pronto e quem chama o coloca na tela depois (colocarIframe).
+    var iframeAdiado = null;
+    function colocarIframe() {
+      if (!iframeAdiado) return;
+      tela.appendChild(iframeAdiado);
+      iframeAdiado = null;
+    }
+
+    function carregar(i, adiar) {
+      var a = links[i];
+      atual = i;
+      origem = a;
+      var url = a.href;
+      var titulo = a.getAttribute('data-titulo') || '';
+      tituloEl.textContent = titulo;
+      dominioEl.textContent = a.getAttribute('data-dominio') || '';
+      nova.href = url;
+      janela.classList.remove('is-pronta');
+      if (aviso) aviso.textContent = AVISO;
+      if (status) status.textContent = 'Abrindo ' + titulo + '.';
+
+      tirarIframe();
+      var f = document.createElement('iframe');
+      f.title = titulo + ', landing page ao vivo';
+      f.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+      f.setAttribute('allow', 'fullscreen; clipboard-write');
+      f.addEventListener('load', function () { pronto(f); });
+      f.src = url;
+      esperando = f;
+      iframe = f;
+      iframeAdiado = f;
+      if (!adiar) colocarIframe();
+
+      timerLento = setTimeout(function () {
+        if (esperando !== f || !aviso) return;
+        aviso.textContent = 'A página está demorando para abrir. ';
+        var link = document.createElement('a');
+        link.href = url;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.textContent = 'Abrir em nova aba';
+        aviso.appendChild(link);
+      }, 9000);
+    }
+
+    function definirModo(celular, animar) {
+      modos.forEach(function (b) {
+        b.setAttribute('aria-pressed', String((b.getAttribute('data-modo') === 'celular') === celular));
+      });
+      if (janela.classList.contains('is-celular') === celular) return;
+      if (!animar || !comMovimento()) { janela.classList.toggle('is-celular', celular); return; }
+      tela.classList.add('is-trocando');
+      clearTimeout(timerTroca);
+      timerTroca = setTimeout(function () {
+        janela.classList.toggle('is-celular', celular);
+        requestAnimationFrame(function () { tela.classList.remove('is-trocando'); });
+      }, 180);
+    }
+
+    // el: o cartão clicado (pode ser uma cópia na parede): a janela nasce dele
+    function abrir(i, el) {
+      if (janela.open) { trocar(i); return; }
+      fechando = false;
+      if (!mqModos.matches) definirModo(false, false);
+      doc.classList.add('modal-aberto');
+      parede.pausar(true);
+      var animar = comMovimento();
+      carregar(i, animar);
+      if (el) origem = el;
+      janela.showModal();
+      botaoFechar.focus({ preventScroll: true });
+      if (!animar) return;
+      var entrada = caixa.animate(
+        [{ transform: ate(capaDe(origem)), opacity: 0.5 }, { transform: 'none', opacity: 1 }],
+        { duration: 640, easing: CURVA }
+      );
+      // a página entra quando a caixa termina de crescer (ou se a animação for cortada)
+      entrada.onfinish = colocarIframe;
+      entrada.oncancel = colocarIframe;
+      $$('.janela__barra, .janela__palco', caixa).forEach(function (el) {
+        el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, delay: 220, easing: 'ease-out', fill: 'backwards' });
+      });
+      fundo.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' });
+    }
+
+    function trocar(i) {
+      i = (i + links.length) % links.length;
+      if (!comMovimento()) { carregar(i); return; }
+      tela.classList.add('is-trocando');
+      clearTimeout(timerTroca);
+      timerTroca = setTimeout(function () {
+        carregar(i);
+        requestAnimationFrame(function () { tela.classList.remove('is-trocando'); });
+      }, 180);
+    }
+
+    // limpa tudo quando a janela fecha (pelo botão, pelo fundo ou pelo Esc)
+    function aoFechar() {
+      tirarIframe();
+      clearTimeout(timerTroca);
+      tela.classList.remove('is-trocando');
+      janela.classList.remove('is-pronta');
+      doc.classList.remove('modal-aberto');
+      parede.pausar(false);
+      fechando = false;
+      sujo = true;
+      // o foco volta para o cartão original (as cópias da parede ficam fora do Tab)
+      if (links[atual]) links[atual].focus({ preventScroll: true });
+    }
+
+    function fechar() {
+      if (!janela.open || fechando) return;
+      fechando = true;
+      if (!comMovimento()) { janela.close(); return; }
+      // o site sai antes de a caixa encolher (o fundo escuro da janela volta para a capa)
+      tirarIframe();
+      // volta para a capa de onde saiu, se ela estiver na tela
+      var r = origem ? capaDe(origem) : null;
+      var naTela = r && r.bottom > 0 && r.top < window.innerHeight && r.width > 0;
+      var quadros = naTela
+        ? [{ transform: 'none', opacity: 1 }, { opacity: 1, offset: 0.55 }, { transform: ate(r), opacity: 0 }]
+        : [{ transform: 'none', opacity: 1 }, { transform: 'translateY(24px) scale(.97)', opacity: 0 }];
+      var a1 = caixa.animate(quadros, { duration: naTela ? 460 : 260, easing: CURVA, fill: 'forwards' });
+      var a2 = fundo.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 340, easing: 'ease-out', fill: 'forwards' });
+      a1.onfinish = function () {
+        janela.close();
+        a1.cancel();
+        a2.cancel();
+      };
+    }
+
+    // um ouvinte para todos os cartões, inclusive as cópias da parede
+    area.addEventListener('click', function (e) {
+      var a = e.target.closest ? e.target.closest('[data-lp]') : null;
+      if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      var i = parseInt(a.getAttribute('data-lp-i'), 10);
+      if (isNaN(i) || !links[i]) return;
+      e.preventDefault();
+      abrir(i, a);
+    });
+
+    botaoFechar.addEventListener('click', fechar);
+    fundo.addEventListener('click', fechar);
+    janela.addEventListener('click', function (e) { if (e.target === janela) fechar(); });
+    janela.addEventListener('cancel', function (e) { e.preventDefault(); fechar(); });
+    janela.addEventListener('close', aoFechar);
+    $('[data-janela-anterior]', janela).addEventListener('click', function () { trocar(atual - 1); });
+    $('[data-janela-proximo]', janela).addEventListener('click', function () { trocar(atual + 1); });
+    modos.forEach(function (b) {
+      b.addEventListener('click', function () { definirModo(b.getAttribute('data-modo') === 'celular', true); });
+    });
+    aoMudar(mqModos, function (e) { if (!e.matches) definirModo(false, false); });
+  }
+
+  // ---- O visor: a peça de design grande, sobre o site
+  // Abre na hora com a miniatura (que já está carregada) e troca pela imagem
+  // grande quando ela chega. Setas do teclado e deslize para os lados passam
+  // de peça; Esc, o fundo ou o X fecham, e a imagem volta para o cartão.
+  function iniciarVisor(links, area) {
+    var visor = $('[data-visor]');
+    if (!visor || typeof visor.showModal !== 'function') return; // sem <dialog>: nova aba
+    var fundo = $('[data-visor-fundo]', visor);
+    var palco = $('[data-visor-palco]', visor);
+    var img = $('[data-visor-img]', visor);
+    var barra = $('.visor__barra', visor);
+    var tituloEl = $('[data-visor-titulo]', visor);
+    var tipoEl = $('[data-visor-tipo]', visor);
+    var contador = $('[data-visor-contador]', visor);
+    var botaoFechar = $('[data-visor-fechar]', visor);
+    var CURVA = 'cubic-bezier(.32, .72, 0, 1)';
+    var atual = -1, origem = null, fechando = false, timerTroca = 0, pedidoGrande = null;
+
+    function comMovimento() { return !estatico() && !!img.animate; }
+    function dois(x) { return (x < 10 ? '0' : '') + x; }
+    function miniDe(a) { return a ? $('img', a) : null; }
+
+    // a imagem ocupa o maior espaço possível no palco, no formato dela
+    function encaixar() {
+      var a = links[atual];
+      if (!a) return;
+      var w = parseFloat(a.getAttribute('data-w')) || 1200;
+      var h = parseFloat(a.getAttribute('data-h')) || 1200;
+      var r = palco.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      var k = Math.min(r.width / w, r.height / h, 1.2);
+      img.style.width = Math.floor(w * k) + 'px';
+      img.style.height = Math.floor(h * k) + 'px';
+    }
+
+    function carregar(i) {
+      var a = links[i];
+      atual = i;
+      var mini = miniDe(a);
+      tituloEl.textContent = a.getAttribute('data-titulo') || '';
+      tipoEl.textContent = a.getAttribute('data-tipo') || '';
+      contador.textContent = dois(i + 1) + ' / ' + dois(links.length);
+      img.alt = mini ? mini.alt : '';
+      img.src = mini ? (mini.currentSrc || mini.src) : a.href;
+      encaixar();
+      var grande = a.href;
+      var p = new Image();
+      pedidoGrande = p;
+      p.src = grande;
+      var trocarSrc = function () { if (pedidoGrande === p && atual === i) img.src = grande; };
+      if (p.decode) p.decode().then(trocarSrc, function () {});
+      else p.onload = trocarSrc;
+    }
+
+    // transform que leva a imagem (no lugar final) até o retângulo r
+    function ate(r) {
+      var f = img.getBoundingClientRect();
+      var dx = r.left + r.width / 2 - (f.left + f.width / 2);
+      var dy = r.top + r.height / 2 - (f.top + f.height / 2);
+      return 'translate(' + dx.toFixed(1) + 'px, ' + dy.toFixed(1) + 'px) scale(' +
+        (r.width / f.width).toFixed(4) + ', ' + (r.height / f.height).toFixed(4) + ')';
+    }
+
+    function abrir(i, el) {
+      if (visor.open) { trocar(i, i > atual ? 1 : -1); return; }
+      fechando = false;
+      doc.classList.add('modal-aberto');
+      parede.pausar(true);
+      origem = el || links[i];
+      visor.showModal();
+      carregar(i);
+      botaoFechar.focus({ preventScroll: true });
+      if (!comMovimento()) return;
+      var mini = miniDe(origem);
+      var r = mini ? mini.getBoundingClientRect() : null;
+      if (r && r.width) {
+        img.animate([{ transform: ate(r), opacity: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 560, easing: CURVA });
+      } else {
+        img.animate([{ transform: 'scale(.96)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 360, easing: CURVA });
+      }
+      barra.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }],
+        { duration: 360, delay: 200, easing: 'ease-out', fill: 'backwards' });
+      fundo.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, easing: 'ease-out' });
+    }
+
+    // dir: 1 para a próxima, -1 para a anterior (a imagem sai e entra de lado)
+    function trocar(i, dir) {
+      i = (i + links.length) % links.length;
+      origem = links[i];
+      if (!comMovimento()) { carregar(i); return; }
+      clearTimeout(timerTroca);
+      img.getAnimations().forEach(function (an) { an.cancel(); });
+      img.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(' + (-dir * 28) + 'px)' }],
+        { duration: 150, easing: 'ease-in', fill: 'forwards' });
+      timerTroca = setTimeout(function () {
+        img.getAnimations().forEach(function (an) { an.cancel(); });
+        carregar(i);
+        img.animate([{ opacity: 0, transform: 'translateX(' + (dir * 28) + 'px)' }, { opacity: 1, transform: 'none' }],
+          { duration: 320, easing: CURVA });
+      }, 150);
+    }
+
+    function aoFechar() {
+      clearTimeout(timerTroca);
+      pedidoGrande = null;
+      img.getAnimations().forEach(function (an) { an.cancel(); });
+      doc.classList.remove('modal-aberto');
+      parede.pausar(false);
+      fechando = false;
+      sujo = true;
+      // o foco volta para a peça original (as cópias da parede ficam fora do Tab)
+      if (links[atual]) links[atual].focus({ preventScroll: true });
+    }
+
+    function fechar() {
+      if (!visor.open || fechando) return;
+      fechando = true;
+      if (!comMovimento()) { visor.close(); return; }
+      clearTimeout(timerTroca);
+      img.getAnimations().forEach(function (an) { an.cancel(); });
+      // volta para o cartão de onde saiu, se ele estiver à vista na parede
+      var mini = miniDe(origem);
+      var r = mini ? mini.getBoundingClientRect() : null;
+      var caixa = origem && origem.closest('.parede');
+      var rc = caixa ? caixa.getBoundingClientRect() : null;
+      var visivel = r && r.width > 0 && r.bottom > 0 && r.top < window.innerHeight &&
+        (!rc || (r.top > rc.top + rc.height * 0.12 && r.bottom < rc.bottom - rc.height * 0.12));
+      var quadros = visivel
+        ? [{ transform: 'none', opacity: 1 }, { opacity: 1, offset: 0.6 }, { transform: ate(r), opacity: 0 }]
+        : [{ transform: 'none', opacity: 1 }, { transform: 'translateY(16px) scale(.97)', opacity: 0 }];
+      var a1 = img.animate(quadros, { duration: visivel ? 440 : 240, easing: CURVA, fill: 'forwards' });
+      var a2 = fundo.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 340, easing: 'ease-out', fill: 'forwards' });
+      var a3 = barra.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'ease-out', fill: 'forwards' });
+      a1.onfinish = function () {
+        visor.close();
+        a1.cancel(); a2.cancel(); a3.cancel();
+      };
+    }
+
+    // um ouvinte para todas as peças, inclusive as cópias da parede
+    area.addEventListener('click', function (e) {
+      var a = e.target.closest ? e.target.closest('[data-peca]') : null;
+      if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      var i = parseInt(a.getAttribute('data-peca-i'), 10);
+      if (isNaN(i) || !links[i]) return;
+      e.preventDefault();
+      abrir(i, a);
+    });
+
+    botaoFechar.addEventListener('click', fechar);
+    fundo.addEventListener('click', fechar);
+    visor.addEventListener('cancel', function (e) { e.preventDefault(); fechar(); });
+    visor.addEventListener('close', aoFechar);
+    $('[data-visor-anterior]', visor).addEventListener('click', function () { trocar(atual - 1, -1); });
+    $('[data-visor-proximo]', visor).addEventListener('click', function () { trocar(atual + 1, 1); });
+    visor.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowRight') { e.preventDefault(); trocar(atual + 1, 1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); trocar(atual - 1, -1); }
+    });
+
+    // deslize para os lados na imagem (toque): passa de peça
+    var x0 = 0, y0 = 0, toqueId = -1;
+    img.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse') return;
+      toqueId = e.pointerId; x0 = e.clientX; y0 = e.clientY;
+    });
+    img.addEventListener('pointerup', function (e) {
+      if (e.pointerId !== toqueId) return;
+      toqueId = -1;
+      var dx = e.clientX - x0, dy = e.clientY - y0;
+      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) trocar(atual + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+    });
+    img.addEventListener('pointercancel', function () { toqueId = -1; });
+
+    window.addEventListener('resize', function () { if (visor.open) encaixar(); });
+  }
+
+  /* ---------------------------------------------------------
      Cartões: as folhas de linhas se abrem quando o cartão aparece
      --------------------------------------------------------- */
 
@@ -760,6 +1464,8 @@
         escrito: escrito,
         cx: new Float32Array(letras.length),
         cy: new Float32Array(letras.length),
+        py: new Float32Array(letras.length),
+        medido: false,
         visivel: false,
         eixos: null
       });
@@ -792,18 +1498,36 @@
       };
       for (var i = 0; i < m.escrito.length; i++) m.escrito[i] = -1;
     });
+    remedirLetras = true;
   }
 
-  // Leitura: centro de cada letra visível (antes de qualquer escrita no quadro)
-  function lerLetras() {
+  // Leitura: centro de cada letra visível. As posições ficam guardadas em
+  // coordenadas da página e só são relidas de tempos em tempos (e depois de
+  // mudanças de layout): ler a caixa de cada letra a cada quadro, logo depois de
+  // mudar o peso delas, forçava um layout inteiro por quadro e travava a rolagem
+  // no celular. Os pares de eixos mantêm a largura da palavra, então a letra
+  // quase não sai do lugar quando engrossa.
+  var letrasMedidasEm = 0;
+  var remedirLetras = true;
+  var remedirAte = 0;
+
+  function lerLetras(agora) {
+    var sy = window.scrollY;
+    var todas = remedirLetras || agora < remedirAte || agora - letrasMedidasEm > 1200;
+    if (todas) { letrasMedidasEm = agora; remedirLetras = false; }
     for (var m = 0; m < morphs.length; m++) {
       var it = morphs[m];
       if (!it.visivel) continue;
-      for (var i = 0; i < it.letras.length; i++) {
-        var r = it.letras[i].getBoundingClientRect();
-        it.cx[i] = r.left + r.width * 0.5;
-        it.cy[i] = r.top + r.height * 0.56;
+      var i;
+      if (todas || !it.medido) {
+        for (i = 0; i < it.letras.length; i++) {
+          var r = it.letras[i].getBoundingClientRect();
+          it.cx[i] = r.left + r.width * 0.5;
+          it.py[i] = r.top + sy + r.height * 0.56;
+        }
+        it.medido = true;
       }
+      for (i = 0; i < it.letras.length; i++) it.cy[i] = it.py[i] - sy;
     }
   }
 
@@ -838,8 +1562,8 @@
      Cenas: o que a luz faz em cada seção
      --------------------------------------------------------- */
 
-  // seções com fundo próprio no shader (o sobre fica no azul-escuro, com a luz da leitura)
-  var SECOES = ['hero', 'servicos', 'projetos', 'contato'];
+  // seções com fundo próprio no shader (a ordem é a do luz.js: o sobre entrou por último)
+  var SECOES = ['hero', 'servicos', 'projetos', 'contato', 'sobre'];
   var medidas = { secoes: {}, servicos: null, galeria: null, contato: null, email: null, titulos: [] };
 
   var estado = {
@@ -850,13 +1574,15 @@
     pulso: 1,
     scrollY: 0,
     mouse: [-9999, -9999, 0],
-    secoes: [[0, 0], [0, 0], [0, 0], [0, 0]],
+    secoes: [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0]],
     borda: 160,
-    // brilho líquido: 0-2 nos serviços, 3-5 no contato, 6-8 nos projetos
+    // brilho líquido: 0-2 e 9-10 nos serviços, 3-5 no contato, 6-8 nos projetos, 11-14 no sobre
     fontes: [
       [0, 0, 1, 0], [0, 0, 1, 0], [0, 0, 1, 0],
       [0, 0, 1, 0], [0, 0, 1, 0], [0, 0, 1, 0],
-      [0, 0, 1, 0], [0, 0, 1, 0], [0, 0, 1, 0]
+      [0, 0, 1, 0], [0, 0, 1, 0], [0, 0, 1, 0],
+      [0, 0, 1, 0], [0, 0, 1, 0],
+      [0, 0, 1, 0], [0, 0, 1, 0], [0, 0, 1, 0], [0, 0, 1, 0]
     ],
     // luz que atravessa cada título de seção com a rolagem (só as letras a sentem)
     luzes: [],
@@ -928,8 +1654,8 @@
     for (var i = 0; i < SECOES.length; i++) {
       var s = medidas.secoes[SECOES[i]];
       if (!s) continue;
-      estado.secoes[i][0] = s.top - sy - (i === 0 ? 400 : 0);
-      estado.secoes[i][1] = s.bottom - sy + (i === SECOES.length - 1 ? 400 : 0);
+      estado.secoes[i][0] = s.top - sy - (SECOES[i] === 'hero' ? 400 : 0);
+      estado.secoes[i][1] = s.bottom - sy + (SECOES[i] === 'contato' ? 400 : 0);
     }
     // passagem longa entre uma seção e outra (o fundo muda sem degrau)
     estado.borda = Math.max(160, vh * 0.32);
@@ -1047,21 +1773,56 @@
       F[2][1] = cy - Sv.h * 0.3 + Math.sin(t * 0.19 + 3) * Sv.h * 0.03;
       F[2][2] = base * 0.12;
       F[2][3] = 0.55;
+      // anomalias: duas manchas que vagam pela seção e respiram (o raio pulsa devagar)
+      var sTop = Sv.secTop - sy, sH = Sv.secBottom - Sv.secTop;
+      F[9][0] = vw * (0.42 + 0.16 * Math.sin(t * 0.09 + 1.3)) + vw * 0.08 * pv;
+      F[9][1] = sTop + sH * (0.16 + 0.06 * Math.cos(t * 0.12 + 0.4));
+      F[9][2] = base * 0.13 * (1 + 0.16 * Math.sin(t * 0.37));
+      F[9][3] = 0.62;
+      F[10][0] = vw * (0.04 + 0.08 * Math.cos(t * 0.1 + 2.2));
+      F[10][1] = cy + Sv.h * (0.32 + 0.08 * Math.sin(t * 0.14 + 1.1));
+      F[10][2] = base * 0.17 * (1 + 0.14 * Math.sin(t * 0.29 + 2));
+      F[10][3] = 0.7;
     }
 
-    // projetos: onde antes passava o anel, o brilho líquido do contato.
-    // Uma fonte grande atrás da fileira de capas e duas menores nos cantos.
+    // sobre: quatro anomalias azuis em volta do texto, vagando e respirando.
+    // A maior fica no alto, à direita; a do meio cruza a seção devagar.
+    var So = medidas.secoes.sobre;
+    if (So) {
+      var aT = So.top - sy, aH = So.bottom - So.top;
+      F[11][0] = vw * (retr ? 0.96 : 0.9) + Math.sin(t * 0.13) * vw * 0.04;
+      F[11][1] = aT + aH * 0.2 + Math.cos(t * 0.11 + 1) * aH * 0.06;
+      F[11][2] = base * 0.22 * (1 + 0.12 * Math.sin(t * 0.31));
+      F[11][3] = 0.85;
+      F[12][0] = vw * 0.06 + Math.cos(t * 0.12 + 3) * vw * 0.05;
+      F[12][1] = aT + aH * 0.86 + Math.sin(t * 0.15 + 2) * aH * 0.05;
+      F[12][2] = base * 0.2 * (1 + 0.14 * Math.sin(t * 0.27 + 1.5));
+      F[12][3] = 0.75;
+      F[13][0] = vw * (0.5 + 0.22 * Math.sin(t * 0.07 + 0.6));
+      F[13][1] = aT + aH * (0.58 + 0.12 * Math.sin(t * 0.09 + 2.4));
+      F[13][2] = base * 0.11 * (1 + 0.2 * Math.sin(t * 0.43 + 0.8));
+      F[13][3] = 0.5;
+      F[14][0] = vw * (retr ? 0.72 : 0.62) + Math.cos(t * 0.16 + 5) * vw * 0.05;
+      F[14][1] = aT + aH * 0.94 + Math.cos(t * 0.13 + 4) * aH * 0.04;
+      F[14][2] = base * 0.09 * (1 + 0.22 * Math.sin(t * 0.39 + 3));
+      F[14][3] = 0.45;
+    }
+
+    // projetos: o brilho líquido do contato atrás da vitrine.
+    // A grade é alta, então a fonte grande acompanha a tela (fica atrás dos
+    // cartões que estão à vista) e é mais fraca, para não apagar as legendas.
     var G = medidas.galeria;
     if (G) {
       var gy = G.top - sy + G.h * 0.5;
-      F[6][0] = vw * 0.5 + Math.sin(t * 0.17) * vw * 0.06;
-      F[6][1] = gy + G.h * 0.08 + Math.cos(t * 0.13) * G.h * 0.06;
-      F[6][2] = base * (retr ? 0.27 : 0.24);
-      F[6][3] = 0.95;
+      var gMeio = limitar(vh * 0.5, G.top - sy + vh * 0.3, G.top - sy + G.h - vh * 0.3);
+      F[6][0] = vw * (retr ? 0.5 : 0.56) + Math.sin(t * 0.17) * vw * 0.08;
+      F[6][1] = gMeio + Math.cos(t * 0.13) * vh * 0.06;
+      F[6][2] = base * (retr ? 0.24 : 0.2);
+      F[6][3] = 0; // sem a mancha central (só ficam as das bordas)
       F[7][0] = vw * (retr ? 0.06 : 0.1) + Math.cos(t * 0.11 + 4) * vw * 0.04;
       F[7][1] = gy + G.h * 0.62 + Math.sin(t * 0.19 + 3) * G.h * 0.04;
       F[7][2] = base * 0.2;
-      F[7][3] = 0.7;
+      F[7][3] = 0.6;
       // a menor fica no alto, à direita, sem apagar o texto de introdução
       F[8][0] = vw * (retr ? 0.97 : 0.93) + Math.sin(t * 0.14 + 2) * vw * 0.03;
       F[8][1] = gy - G.h * (retr ? 0.5 : 0.62) + Math.cos(t * 0.15 + 1) * G.h * 0.04;
@@ -1103,12 +1864,18 @@
     if (!comMovimento || !h1 || !h1.animate) return;
 
     var curva = 'cubic-bezier(.23, 1, .32, 1)';
+    var desfoque = mqFino.matches;
+    // as letras sobem durante a entrada: a posição delas é relida a cada quadro até o fim
+    remedirAte = performance.now() + 2800;
     $$('.morph .linha', h1).forEach(function (linha, li) {
       $$('.letra', linha).forEach(function (letra, i) {
         letra.animate(
-          [
+          desfoque ? [
             { opacity: 0, transform: 'translateY(.38em)', filter: 'blur(8px)' },
             { opacity: 1, transform: 'none', filter: 'blur(0px)' }
+          ] : [
+            { opacity: 0, transform: 'translateY(.38em)' },
+            { opacity: 1, transform: 'none' }
           ],
           { duration: 1000, delay: 260 + li * 130 + i * 34, easing: curva, fill: 'backwards' }
         );
@@ -1121,7 +1888,7 @@
       );
     }
     if (topo) {
-      topo.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, delay: 900, easing: 'ease', fill: 'backwards' });
+      topo.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, delay: 900, easing: curva, fill: 'backwards' });
     }
   }
 
@@ -1187,6 +1954,7 @@
     iniciarCartoes();
     iniciarSobre();
     iniciarMarcas();
+    iniciarVitrine();
     window.addEventListener('scroll', aoRolar, { passive: true });
 
     var espera = 0;
@@ -1194,7 +1962,16 @@
       clearTimeout(espera);
       espera = setTimeout(medirTudo, 140);
     }
-    window.addEventListener('resize', aoRedimensionar);
+    // No celular a barra de endereço some e volta durante a rolagem e cada vez a
+    // janela muda de altura. Nada no layout depende disso (vh, svh e lvh não
+    // mudam), então só a largura ou um salto grande de altura pedem nova medida.
+    var janelaW = window.innerWidth, janelaH = window.innerHeight;
+    window.addEventListener('resize', function () {
+      var w = window.innerWidth, h = window.innerHeight;
+      var soBarra = !mqFino.matches && w === janelaW && Math.abs(h - janelaH) < 200;
+      janelaW = w; janelaH = h;
+      if (!soBarra) aoRedimensionar();
+    });
     if ('ResizeObserver' in window) new ResizeObserver(aoRedimensionar).observe(document.body);
     if (document.readyState === 'complete') carga.concluir('load');
     window.addEventListener('load', function () {
@@ -1251,7 +2028,7 @@
         ponteiro.toque = false;
         ponteiro.ate = performance.now() + 3200;
         var alvo = e.target;
-        ponteiro.sobreBotao = !!(alvo && alvo.closest && alvo.closest('.botao, .behance, .cartao__acao, .galeria__seta, .movimento'));
+        ponteiro.sobreBotao = !!(alvo && alvo.closest && alvo.closest('.botao, .behance, .cartao__acao, .servicos__seta, .lp__link, .peca__link, .movimento'));
         tinta.x = e.clientX;
         tinta.y = e.clientY;
         tinta.mexeu = true;
@@ -1286,11 +2063,23 @@
   function laco(luz, aoPrimeiroQuadro) {
     var ultimo = 0;
     var ultimoScroll = -1;
-    var capado = !mqFino.matches; // telas de toque: ~30 quadros por segundo
+    var toque = !mqFino.matches;
+    var movidoEm = 0; // última vez que a página rolou
     var primeiro = true;
 
     function quadro(agora) {
       rafId = requestAnimationFrame(quadro);
+      // a janela da vitrine e o menu cobrem a tela: a luz espera (o iframe agradece)
+      if (doc.classList.contains('modal-aberto') || doc.classList.contains('menu-aberto')) {
+        ultimo = 0;
+        return;
+      }
+      var sy = window.scrollY;
+      if (sy !== ultimoScroll) movidoEm = agora;
+      // Telas de toque: ~30 quadros por segundo com a página parada, para poupar
+      // bateria; rolando, a luz acompanha a tela a cada quadro (a 30 qps o fundo
+      // ficava atrasado em relação ao conteúdo e a rolagem parecia engasgar).
+      var capado = toque && agora - movidoEm > 450;
       if (!ultimo) ultimo = agora;
       var bruto = agora - ultimo;
       if (capado && bruto < 30 && !primeiro) return;
@@ -1298,13 +2087,12 @@
       var dt = Math.min(bruto / 1000, 1 / 20);
 
       var parado = estatico();
-      var sy = window.scrollY;
       if (parado && !sujo && sy === ultimoScroll) return;
       ultimoScroll = sy;
       sujo = false;
 
       // 1. leitura
-      lerLetras();
+      lerLetras(agora);
 
       // 2. cena e luz
       atualizarCena(luz, dt, agora, parado);
@@ -1320,7 +2108,7 @@
         luz.canvas.classList.add('is-pronto');
         if (aoPrimeiroQuadro) aoPrimeiroQuadro();
       }
-      if (!parado) luz.medirQuadro(bruto, capado ? 48 : 24);
+      if (!parado) luz.medirQuadro(bruto, capado ? 48 : 26);
     }
 
     rafId = requestAnimationFrame(quadro);
