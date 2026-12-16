@@ -1177,6 +1177,68 @@
   }
 
   /* ---------------------------------------------------------
+     Entradas: os blocos sobem e acendem quando chegam à tela.
+     Só opacidade e translate (a GPU faz sozinha), com a mesma curva de saída
+     do resto do site. Irmãos entram em cascata. Feito com WAAPI e a
+     propriedade "translate", para não brigar com os transform e transitions
+     próprios de cada elemento. Sem JS, com movimento reduzido ou pausado:
+     tudo já aparece. A abertura e o Sobre têm as animações deles.
+     --------------------------------------------------------- */
+
+  function iniciarEntradas() {
+    if (estatico() || !('IntersectionObserver' in window) || !document.body.animate) return;
+    var alvos = $$([
+      '.servicos .secao__titulo', '.servicos .secao__intro', '.servicos .cartao', '.servicos__controles',
+      '.marcas',
+      '.projetos .secao__titulo', '.projetos .secao__intro', '.projetos__nota', '.projetos__mais',
+      '.contato .secao__titulo', '.contato__convite', '.contato__email', '.contato__acoes > *'
+    ].join(','));
+    var vh = window.innerHeight;
+    // o que já está na tela ao carregar fica como está (sem piscar)
+    alvos = alvos.filter(function (el) { return el.getBoundingClientRect().top > vh * 0.92; });
+    alvos.forEach(function (el) { el.classList.add('aguarda'); });
+
+    var fila = [], pedido = 0;
+    function soltar() {
+      pedido = 0;
+      // cascata entre irmãos que entram juntos (até 6 degraus)
+      var porPai = new Map();
+      fila.forEach(function (el) {
+        var k = porPai.get(el.parentNode) || 0;
+        porPai.set(el.parentNode, k + 1);
+        el.animate(
+          [{ opacity: 0, translate: '0 32px' }, { opacity: 1, translate: '0 0' }],
+          { duration: 1000, delay: Math.min(k, 6) * 90, easing: 'cubic-bezier(.23, 1, .32, 1)', fill: 'backwards' }
+        );
+        el.classList.remove('aguarda');
+      });
+      fila = [];
+    }
+    var io = new IntersectionObserver(function (en) {
+      en.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        // cartões de serviço: entram todos juntos (os de fora, na horizontal, também)
+        var grupo = e.target.classList.contains('cartao') ? $$('.cartao.aguarda', e.target.parentNode) : [e.target];
+        grupo.forEach(function (el) {
+          io.unobserve(el);
+          if (fila.indexOf(el) < 0) fila.push(el);
+        });
+      });
+      if (fila.length && !pedido) pedido = requestAnimationFrame(soltar);
+    }, { rootMargin: '0px 0px -8% 0px' });
+    alvos.forEach(function (el) { io.observe(el); });
+
+    // pausa ou movimento reduzido no meio do caminho: mostra tudo
+    function mostrarTudo() {
+      io.disconnect();
+      $$('.aguarda').forEach(function (el) { el.classList.remove('aguarda'); });
+    }
+    aoMudar(mqReduz, function () { if (mqReduz.matches) mostrarTudo(); });
+    var botao = $('[data-movimento]');
+    if (botao) botao.addEventListener('click', function () { if (estatico()) mostrarTudo(); });
+  }
+
+  /* ---------------------------------------------------------
      Cartões: as folhas de linhas se abrem quando o cartão aparece
      --------------------------------------------------------- */
 
@@ -1868,8 +1930,16 @@
     var luz = canvas && Luz ? new Luz(canvas, {
       qualidade: 1,
       dprMax: mqFino.matches ? 1.5 : 1.25,
-      tinta: mqFino.matches && !mqReduz.matches
+      tinta: mqFino.matches && !mqReduz.matches,
+      seguir: !mqFino.matches
     }) : null;
+    if (luz && luz.ok && luz.seguir) {
+      // margem de 22% da tela acima e abaixo: cobre um deslize rápido entre dois quadros
+      luz.margem = Math.round(Math.max(window.innerHeight, 480) * 0.22);
+      canvas.style.setProperty('--luz-m', luz.margem + 'px');
+      canvas.classList.add('segue');
+      luz.redimensionar();
+    }
     if (!luz || !luz.ok) {
       doc.classList.add('sem-webgl');
       return null;
@@ -1909,6 +1979,7 @@
     iniciarSobre();
     iniciarMarcas();
     iniciarVitrine();
+    iniciarEntradas();
     window.addEventListener('scroll', aoRolar, { passive: true });
 
     var espera = 0;
@@ -2030,7 +2101,8 @@
       // Telas de toque: ~30 quadros por segundo com a página parada, para poupar
       // bateria; rolando, a luz acompanha a tela a cada quadro (a 30 qps o fundo
       // ficava atrasado em relação ao conteúdo e a rolagem parecia engasgar).
-      var capado = toque && agora - movidoEm > 450;
+      // sem limite de quadros: a 30 qps a luz e as anomalias andavam aos trancos
+      var capado = false;
       if (!ultimo) ultimo = agora;
       var bruto = agora - ultimo;
       if (capado && bruto < 30 && !primeiro) return;

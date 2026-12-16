@@ -87,6 +87,7 @@
     'uniform vec2 uRes;',
     'uniform vec2 uEscala;',
     'uniform vec2 uVp;',
+    'uniform float uMargem;',
     'uniform float uTempo;',
     'uniform vec2 uSec[5];',
     'uniform float uBorda;',
@@ -142,7 +143,7 @@
     '  return smoothstep(0.04, 1.0, e) * 1.55;',
     '}',
     'void main() {',
-    '  vec2 p = vec2(gl_FragCoord.x / uEscala.x, (uRes.y - gl_FragCoord.y) / uEscala.y);',
+    '  vec2 p = vec2(gl_FragCoord.x / uEscala.x, (uRes.y - gl_FragCoord.y) / uEscala.y - uMargem);',
     '  float wH = faixa(uSec[0], p.y);',
     '  float wS = faixa(uSec[1], p.y);',
     '  float wP = faixa(uSec[2], p.y);',
@@ -178,6 +179,8 @@
     'attribute vec4 aS;',
     'attribute vec4 aPulso;',
     'uniform vec2 uVp;',
+    'uniform float uMargem;',
+    'uniform float uAlto;',
     'uniform float uR;',
     'uniform float uFase;',
     'uniform float uDesenho;',
@@ -211,7 +214,7 @@
     '  vS = vec4(aS.x, aS.y, per, T.w);',
     '  vH = vec4(h, lim, cab, aPulso.z * uPulso);',
     '  vC = vec4(C.x, C.y, C.z, T.z);',
-    '  gl_Position = T.z < 0.002 ? vec4(2.0, 2.0, 2.0, 1.0) : vec4(p.x / uVp.x * 2.0 - 1.0, 1.0 - p.y / uVp.y * 2.0, 0.0, 1.0);',
+    '  gl_Position = T.z < 0.002 ? vec4(2.0, 2.0, 2.0, 1.0) : vec4(p.x / uVp.x * 2.0 - 1.0, 1.0 - (p.y + uMargem) / uAlto * 2.0, 0.0, 1.0);',
     '}'
   ].join('\n');
 
@@ -657,6 +660,16 @@
     this.dprMax = opcoes.dprMax || 2;
     this.figuras = [];
     this.vw = 1; this.vh = 1;
+    // Toque: o canvas rola junto com a página (position absolute) e, a cada
+    // quadro, volta para o ponto da rolagem em que foi desenhado. Fixo, ele
+    // ficava um quadro atrás da rolagem (que no celular anda noutra thread) e
+    // o fundo tremia. A margem acima e abaixo cobre o quanto a página anda
+    // entre um quadro e outro.
+    this.seguir = !!opcoes.seguir;
+    this.margem = 0;      // px de cada lado (só com seguir)
+    this.alto = 1;        // altura do canvas em px CSS (vh + 2 margens)
+    this.margemTopo = 0;  // margem de cima neste quadro
+    this.docH = 0;
     this._pontos = new Float32Array(3 * 256);
     this._nPontos = 0;
     this._segs = [];
@@ -689,10 +702,10 @@
     }
 
     this.pf = this._programa(VS_FUNDO, prec + (this.tinta ? '#define TINTA\n' : '') + FS_FUNDO, ['aPos'], [
-      'uRes', 'uEscala', 'uVp', 'uTempo', 'uSec', 'uBorda', 'uMouse', 'uFontes', 'uFoco', 'uGrao', 'uTinta', 'uFluido'
+      'uRes', 'uEscala', 'uVp', 'uMargem', 'uTempo', 'uSec', 'uBorda', 'uMouse', 'uFontes', 'uFoco', 'uGrao', 'uTinta', 'uFluido'
     ]);
     this.pl = this._programa('precision highp float;\n' + VS_LINHAS, prec + FS_LINHAS, ['aAB', 'aCanto', 'aS', 'aPulso'], [
-      'uVp', 'uR', 'uFase', 'uDesenho', 'uPulso', 'uFigM', 'uFigT', 'uFigC', 'uMouse'
+      'uVp', 'uMargem', 'uAlto', 'uR', 'uFase', 'uDesenho', 'uPulso', 'uFigM', 'uFigT', 'uFigC', 'uMouse'
     ]);
     if (!this.pf || !this.pl) return;
 
@@ -835,13 +848,17 @@
   Luz.prototype.redimensionar = function () {
     var c = this.canvas;
     var w = c.clientWidth || window.innerWidth;
-    var h = c.clientHeight || window.innerHeight;
+    var alto = c.clientHeight || window.innerHeight;
+    var h = alto - 2 * this.margem; // a tela (100lvh), sem as margens
     var dpr = Math.max(0.5, Math.min(window.devicePixelRatio || 1, this.dprMax) * this.qualidade);
     var W = Math.max(1, Math.round(w * dpr));
-    var H = Math.max(1, Math.round(h * dpr));
+    var H = Math.max(1, Math.round(alto * dpr));
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
     this.vw = w;
     this.vh = h;
+    this.alto = alto;
+    this.margemTopo = this.margem;
+    this.docH = document.documentElement.scrollHeight;
     if (this.tinta && !this.perdido) this.tinta.dimensionar(w, h);
   };
 
@@ -874,7 +891,8 @@
       var y0 = Math.min(b.b * cx[0] + b.d * cx[1], b.b * cx[2] + b.d * cx[3]) + ty;
       var y1 = Math.max(b.b * cx[0] + b.d * cx[1], b.b * cx[2] + b.d * cx[3]) + ty;
       y0 = Math.max(y0, topo); y1 = Math.min(y1, pe);
-      var visivel = x1 > -RAIO && x0 < vw + RAIO && y1 > -RAIO && y0 < vh + RAIO && y1 > y0;
+      var mg = this.margem;
+      var visivel = x1 > -RAIO && x0 < vw + RAIO && y1 > -RAIO - mg && y0 < vh + RAIO + mg && y1 > y0;
       f.alpha = visivel ? f.alvoAlpha : 0;
       if (!f.alpha) continue;
 
@@ -1026,8 +1044,17 @@
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     gl.uniform2f(u.uRes, W, H);
-    gl.uniform2f(u.uEscala, W / this.vw, H / this.vh);
+    // com seguir: o canvas desce junto com a página; ele começa "margemTopo"
+    // acima da tela no ponto de rolagem deste quadro (sem passar do fim da página)
+    if (this.seguir) {
+      var sy = e.scrollY;
+      var ty = Math.min(sy - this.margem, this.docH - this.alto);
+      this.margemTopo = sy - ty;
+      this.canvas.style.transform = 'translate3d(0,' + ty.toFixed(1) + 'px,0)';
+    }
+    gl.uniform2f(u.uEscala, W / this.vw, H / this.alto);
     gl.uniform2f(u.uVp, this.vw, this.vh);
+    gl.uniform1f(u.uMargem, this.margemTopo);
     gl.uniform1f(u.uTempo, e.tempo % 1000);
     var sec = this._sec || (this._sec = new Float32Array(10));
     for (var i = 0; i < 5; i++) {
@@ -1069,6 +1096,8 @@
     gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, bytes, 24);
     gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, bytes, 40);
     gl.uniform2f(u.uVp, this.vw, this.vh);
+    gl.uniform1f(u.uMargem, this.margemTopo);
+    gl.uniform1f(u.uAlto, this.alto);
     gl.uniform1f(u.uR, RAIO);
     gl.uniform1f(u.uFase, e.fase % 3600);
     gl.uniform1f(u.uDesenho, e.desenho);

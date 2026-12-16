@@ -167,6 +167,16 @@ h1, h2, h3 { font-weight: inherit; }
 }
 .luz.is-pronto { opacity: 1; }
 
+/* Entradas: o bloco espera invisível até chegar à tela (main.js: iniciarEntradas) */
+.aguarda { opacity: 0; }
+/* toque: o canvas rola com a página e o script o realinha a cada quadro (luz.js) */
+.luz.segue {
+  position: absolute;
+  height: calc(100vh + 2 * var(--luz-m, 0px));
+  height: calc(100lvh + 2 * var(--luz-m, 0px));
+  will-change: transform;
+}
+
 /* Sem JavaScript ou sem WebGL: brilhos em CSS e as linhas do próprio SVG */
 .luz-reserva {
   position: fixed; inset: 0; z-index: -1;
