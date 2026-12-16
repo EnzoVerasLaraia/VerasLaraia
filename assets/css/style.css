@@ -1206,12 +1206,6 @@ h1, h2, h3 { font-weight: inherit; }
   .lp__link:hover .lp__titulo { font-weight: 720; font-stretch: 100%; }
   .lp__link:hover .lp__vazio span { font-weight: 800; font-stretch: 100%; }
   .lp__link:hover .lp__seta { transform: rotate(45deg); background: var(--nevoa); border-color: var(--nevoa); color: var(--abismo); }
-  .lp__link:hover .lp__capa img { transform: scale(1.04); }
-  /* página inteira: desce devagar até o rodapé dela e volta quando o mouse sai */
-  .lp.rola .lp__link:hover .lp__capa img {
-    transform: translateY(calc(-100% + 100cqh));
-    transition: transform var(--rolar, 4s) cubic-bezier(.45, 0, .35, 1) 120ms;
-  }
 }
 
 @media (max-width: 599px) {

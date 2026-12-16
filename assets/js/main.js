@@ -614,8 +614,8 @@
      cada coluna fica com os seus. Os originais ficam no primeiro conjunto de
      alguma coluna (são eles que o teclado e os leitores de tela encontram);
      as cópias ficam escondidas dos leitores de tela e fora do Tab, mas
-     aceitam o clique. Com o mouse em cima, a parede freia até parar; o foco
-     do teclado traz o cartão para o meio. Fora da tela, com a janela aberta
+     aceitam o clique. As colunas nunca param sob o mouse ou o dedo (parar e
+     retomar dava trancos); só param fora da tela, com a janela aberta
      ou com movimento reduzido ou pausado, nada anda (e, nos dois últimos,
      volta a grade parada).
      Leveza: só os trilhos se movem (uma camada cada, que a GPU desloca sem
@@ -649,7 +649,7 @@
     }
 
     function desmontar() {
-      colunas.forEach(function (col) { cancelAnimationFrame(col.raf); if (col.anim) col.anim.cancel(); });
+      colunas.forEach(function (col) { if (col.anim) col.anim.cancel(); });
       colunas = [];
       if (colunasEl) {
         originais.forEach(function (li) { lista.appendChild(li); });
@@ -731,44 +731,11 @@
         // cada coluna começa num ponto diferente do caminho
         col.anim.currentTime = col.dur * ((c * 0.381966) % 1);
         col.anim.pause();
-        if (sobMouse) col.anim.playbackRate = 0;
 
-        // só o foco do teclado (o clique também foca, e mexer a coluna entre o
-        // apertar e o soltar do mouse faria o clique cair em outro cartão)
-        col.el.addEventListener('focusin', function (e) {
-          var t = e.target;
-          if (t.matches && !t.matches(':focus-visible')) return;
-          centralizar(col, t.closest(opcoes.item));
-        });
-        col.el.addEventListener('focusout', function () { if (!sobMouse) frear(col, 1); });
       });
 
       montada = true;
       aplicar();
-    }
-
-    // a velocidade muda devagar (ease-out em 650 ms): a coluna freia, não trava
-    function frear(col, alvo) {
-      if (!col.anim) return;
-      cancelAnimationFrame(col.raf);
-      var ini = col.anim.playbackRate, t0 = performance.now();
-      function passo(t) {
-        var k = Math.min(1, (t - t0) / 650), e = 1 - Math.pow(1 - k, 3);
-        col.anim.playbackRate = ini + (alvo - ini) * e;
-        if (k < 1) col.raf = requestAnimationFrame(passo);
-      }
-      col.raf = requestAnimationFrame(passo);
-    }
-
-    // teclado: para a coluna com o cartão focado no meio dela
-    function centralizar(col, li) {
-      if (!col.anim || !li || !col.h) return;
-      cancelAnimationFrame(col.raf);
-      col.anim.playbackRate = 0;
-      var y = -(li.offsetTop + li.offsetHeight / 2 - col.el.offsetHeight / 2);
-      var m = ((-y % col.h) + col.h) % col.h; // quanto subiu, dentro de um conjunto
-      var p = col.desce ? 1 - m / col.h : m / col.h;
-      col.anim.currentTime = col.dur * (p % 1);
     }
 
     function aplicar() {
@@ -779,19 +746,6 @@
         else if (!anda && col.anim.playState === 'running') col.anim.pause();
       });
     }
-
-    // mouse em qualquer ponto da parede: todas as colunas dela freiam até parar
-    var sobMouse = false;
-    palco.addEventListener('pointerenter', function (e) {
-      if (e.pointerType !== 'mouse') return;
-      sobMouse = true;
-      colunas.forEach(function (col) { frear(col, 0); });
-    });
-    palco.addEventListener('pointerleave', function (e) {
-      if (e.pointerType !== 'mouse') return;
-      sobMouse = false;
-      colunas.forEach(function (col) { frear(col, 1); });
-    });
 
     api.pausar = function (sim) { porJanela = sim; aplicar(); };
 
@@ -2046,11 +2000,8 @@
         if (e.button === 0 && tinta.cliques.length < 8) tinta.cliques.push(e.clientX, e.clientY);
         return;
       }
-      if (e.pointerType !== 'touch') return;
-      ponteiro.x = e.clientX;
-      ponteiro.y = e.clientY;
-      ponteiro.toque = true;
-      ponteiro.ate = performance.now() + 1300;
+      // toque: sem luz no dedo (no celular ela engrossava o título da abertura
+      // no primeiro deslize e a página dava um tranco)
     }, { passive: true });
   }
 
