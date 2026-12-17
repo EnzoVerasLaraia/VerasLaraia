@@ -1938,6 +1938,20 @@
       luz.margem = Math.round(Math.max(window.innerHeight, 480) * 0.22);
       canvas.style.setProperty('--luz-m', luz.margem + 'px');
       canvas.classList.add('segue');
+      // Altura congelada em px: no Chrome do celular as barras entram e saem
+      // durante a rolagem e a altura "da tela" muda; cada mudança apagava e
+      // recriava o canvas (piscada). Agora só a largura (girar o celular) mexe.
+      var larguraLuz = window.innerWidth;
+      var congelar = function () {
+        canvas.style.height = '';
+        canvas.style.height = canvas.clientHeight + 'px';
+      };
+      congelar();
+      window.addEventListener('resize', function () {
+        if (window.innerWidth === larguraLuz) return;
+        larguraLuz = window.innerWidth;
+        congelar();
+      });
       luz.redimensionar();
     }
     if (!luz || !luz.ok) {

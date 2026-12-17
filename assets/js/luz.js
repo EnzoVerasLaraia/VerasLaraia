@@ -858,7 +858,7 @@
     this.vh = h;
     this.alto = alto;
     this.margemTopo = this.margem;
-    this.docH = document.documentElement.scrollHeight;
+    this.docH = 0; // lido a cada quadro (fimDaPagina)
     if (this.tinta && !this.perdido) this.tinta.dimensionar(w, h);
   };
 
@@ -1048,9 +1048,15 @@
     // acima da tela no ponto de rolagem deste quadro (sem passar do fim da página)
     if (this.seguir) {
       var sy = e.scrollY;
-      var ty = Math.min(sy - this.margem, this.docH - this.alto);
+      // o fim do conteúdo: a altura do body, que não conta o canvas (a altura de
+      // rolagem contaria, e um canvas que passasse do fim esticaria a página)
+      var fim = document.body.offsetHeight;
+      var ty = Math.max(-this.margem, Math.min(sy - this.margem, fim - this.alto));
       this.margemTopo = sy - ty;
-      this.canvas.style.transform = 'translate3d(0,' + ty.toFixed(1) + 'px,0)';
+      if (ty !== this._ty) {
+        this._ty = ty;
+        this.canvas.style.transform = 'translate3d(0,' + ty.toFixed(1) + 'px,0)';
+      }
     }
     gl.uniform2f(u.uEscala, W / this.vw, H / this.alto);
     gl.uniform2f(u.uVp, this.vw, this.vh);
