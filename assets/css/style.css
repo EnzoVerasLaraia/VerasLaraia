@@ -541,6 +541,13 @@ h1, h2, h3 { font-weight: inherit; }
   padding: calc(var(--topo-h) + 3vh) 0 clamp(24px, 5vh, 52px);
   overflow: clip;
 }
+/* Toque: medidas da tela congeladas em px ao carregar (main.js). No Chrome do
+   iPhone vh e svh mudam quando a barra some no primeiro deslize e o hero
+   inteiro crescia de uma vez; assim só muda ao girar o celular. */
+.hero[style*="--vhf"] {
+  min-height: calc(var(--vhf) * 100);
+  padding: calc(var(--topo-h) + var(--vhf) * 3) 0 clamp(24px, calc(var(--vhf) * 5), 52px);
+}
 
 /* As linhas: com WebGL o SVG só serve de medida (o canvas desenha a luz) */
 .hero__linhas {
@@ -560,7 +567,7 @@ h1, h2, h3 { font-weight: inherit; }
 .hero__wrap {
   position: relative;
   display: flex; flex-direction: column;
-  gap: clamp(32px, 6vh, 72px);
+  gap: clamp(32px, calc(var(--vhf, 1vh) * 6), 72px);
 }
 
 .hero__titulo {

@@ -1922,6 +1922,21 @@
     return Promise.race([carga, limite]);
   }
 
+  // Toque: o hero usa a altura da tela medida uma vez (ver .hero no CSS)
+  function congelarHero() {
+    var hero = $('.hero');
+    if (!hero || mqFino.matches) return;
+    var largura = 0;
+    function medir() {
+      if (window.innerWidth === largura) return;
+      largura = window.innerWidth;
+      // a menor altura (com as barras à mostra), como o svh no Safari
+      hero.style.setProperty('--vhf', (Math.min(window.innerHeight, document.documentElement.clientHeight) / 100).toFixed(2) + 'px');
+    }
+    medir();
+    window.addEventListener('resize', medir);
+  }
+
   function iniciarLuz() {
     var canvas = $('[data-luz]');
     var Luz = window.Luz;
@@ -1992,6 +2007,7 @@
     iniciarCartoes();
     iniciarSobre();
     iniciarMarcas();
+    congelarHero();
     iniciarVitrine();
     iniciarEntradas();
     window.addEventListener('scroll', aoRolar, { passive: true });
